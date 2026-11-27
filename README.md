@@ -1,10 +1,18 @@
 # Buzzer Sound Lab
 
-Compose short alert sounds for a small buzzer, shape them with an enhanced synth, and A/B them against what a plain **RTTTL** buzzer player can do today.
+**Design better alert sounds for tiny buzzers — right in your browser.**
+
+Compose short alert patterns on a piano roll, shape them with an enhanced synth (envelopes, sweeps, FM, samples), and A/B them live against what a plain **RTTTL** buzzer player can do today. A hardware simulation shows how the sound will come out of a real buzzer and enclosure, and what firmware it would need.
 
 **▶ Open it in your browser:** https://ruggerobaraccoooo.github.io/buzzer-sound-lab/
 
 It is a single, self-contained HTML file — no install, no server, no account. Your audio never leaves your computer.
+
+![Piano roll with an alert preset, synth controls and presets](docs/screenshots/overview.png)
+
+| Feasibility & firmware plan | Hardware & enclosure simulation |
+|---|---|
+| ![Feasibility rows and the software integration ladder from RTTTL to an audio engine](docs/screenshots/feasibility.png) | ![Buzzer profile, ESP32 connection, supply voltage and frequency response chart](docs/screenshots/hardware.png) |
 
 ## Download and run offline
 
