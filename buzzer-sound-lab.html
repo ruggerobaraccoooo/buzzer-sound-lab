@@ -1,0 +1,2319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Buzzer Sound Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@300;400;500;600;700&display=swap">
+<style>
+/* Night-sky studio look: deep space background, amber "sun" as the primary accent,
+   cool "meteor" blue for section headings, uppercase micro-labels, mono read-outs. */
+:root {
+  --space: #080912;
+  --panel: #10121f;
+  --panel2: #161929;
+  --line: #262a40;
+  --line2: #33385a;
+  --ink: #e9e6f2;
+  --dim: #8d8aa6;
+  --sun: #f4b851;
+  --sun-ink: #1a1205;
+  --meteor: #bfe3ff;
+  --warn: #f4b851;
+  --bad: #ef7a62;
+  --ok: #5fc7c0;
+  --font-body: "Noto Sans Mono", ui-monospace, Menlo, monospace;
+  --font-mono: "Noto Sans Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--space); color: var(--ink);
+  font-family: var(--font-body); font-size: 13px; line-height: 1.5;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+button, select, input, textarea { font: inherit; color: inherit; }
+button, .btn {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 12px; cursor: pointer; white-space: nowrap; color: var(--ink);
+}
+button:hover, .btn:hover { border-color: #3d4262; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+button.primary { background: var(--sun); color: var(--sun-ink); border-color: var(--sun); font-weight: 600; }
+button.primary:hover { filter: brightness(1.06); border-color: var(--sun); }
+button.primary.playing { background: transparent; color: var(--sun); }
+button.on { border-color: var(--sun); color: var(--sun); background: transparent; }
+select, input[type=number], input.name, textarea {
+  background: var(--space); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px;
+}
+select option { background: var(--panel); color: var(--ink); }
+input[type=number] { width: 70px; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+textarea { width: 100%; resize: vertical; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; padding: 8px 10px; }
+.muted { color: var(--dim); }
+
+/* header */
+.top {
+  display: flex; align-items: center; gap: 12px 24px; padding: 18px 20px 14px;
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: baseline; gap: 6px 20px; flex-wrap: wrap; min-width: 0; }
+.brand h1 { font-weight: 300; font-size: 1.1rem; letter-spacing: -0.02em; margin: 0; line-height: 1.1; }
+.brand h1 b { font-weight: 600; color: var(--sun); }
+.brand .sub { color: var(--dim); margin: 0; font-size: 0.78rem; max-width: 62ch; line-height: 1.4; }
+.transport { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.transport button { min-width: 0; }
+button.loop[aria-pressed="true"] { border-color: var(--sun); color: var(--sun); background: rgba(244,184,81,0.08); }
+#btnPlay { min-width: 92px; }
+/* engine A/B switch: a sliding pill, amber = enhanced, blue = RTTTL today */
+.abswitch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; background: var(--space); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.abswitch button { position: relative; z-index: 1; border: 0; background: transparent; border-radius: 999px; padding: 4px 14px; color: var(--dim); font-size: 0.82rem; }
+.abswitch button:hover { color: var(--ink); }
+.abswitch button[aria-checked="true"] { color: var(--sun-ink); font-weight: 600; }
+.abswitch .knob { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--sun); transition: transform .18s ease, background .18s ease; }
+.abswitch[data-mode="rtttl"] .knob { transform: translateX(100%); background: var(--meteor); }
+.abswitch[data-mode="rtttl"] button[aria-checked="true"] { color: #0b1a2a; }
+.chk { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; }
+.chk input { accent-color: var(--sun); }
+.exports { margin-left: auto; display: flex; gap: 8px; }
+.exports button, .exports .btn { background: transparent; color: var(--meteor); border-color: #3b4d63; font-size: 0.85rem; }
+
+/* layout */
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr) 330px; gap: 16px; padding: 0 20px 20px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.center { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-height: 0; min-width: 0; }
+.center > .panel { padding: 14px 16px; }
+.lib, .synth { overflow-y: auto; min-height: 0; }
+
+/* library */
+.lib { padding: 12px; }
+.lib-actions { display: flex; gap: 6px; margin-bottom: 4px; }
+.lib-actions button { flex: 1; padding: 5px 4px; font-size: 0.82rem; }
+.lib h5 {
+  margin: 16px 6px 6px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--meteor);
+}
+.li { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+.li:hover { background: var(--panel2); }
+.li.active { background: var(--space); border-color: var(--line2); }
+.li .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.li .nm { font-weight: 500; font-size: 0.88rem; line-height: 1.3; }
+.li .meta { font-family: var(--font-mono); font-size: 0.7rem; color: var(--dim); }
+.li .grow { flex: 1; min-width: 0; }
+.li .del { padding: 0 6px; border: none; background: none; color: var(--dim); font-size: 15px; }
+.li .del:hover { color: var(--bad); }
+.empty { color: var(--dim); font-size: 0.78rem; padding: 2px 8px; }
+
+/* sound bar + toolbar */
+.soundbar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.catdot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 4px rgba(255,255,255,0.04); }
+input.name { font-size: 1.15rem; font-weight: 500; width: 260px; background: transparent; border-color: transparent; padding-left: 4px; }
+input.name:hover, input.name:focus { border-color: var(--line); background: var(--space); }
+#selCat { font-size: 0.85rem; }
+.cathint { color: var(--dim); font-size: 0.8rem; flex: 1; min-width: 220px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.toolbar label {
+  display: flex; gap: 8px; align-items: center; color: var(--dim);
+  font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em;
+}
+.toolbar select { font-family: var(--font-mono); font-size: 13px; text-transform: none; letter-spacing: 0; }
+.toolbar .sp { flex: 1; }
+.tools button { font-size: 0.8rem; padding: 4px 10px; }
+.selinfo { font-family: var(--font-mono); font-size: 0.74rem; color: var(--meteor); min-width: 0; }
+.lenedit { display: inline-flex; }
+.lenedit button { border-radius: 0; padding: 4px 9px; font-size: 0.82rem; }
+.lenedit button:first-child { border-radius: 8px 0 0 8px; }
+.lenedit button:last-child { border-radius: 0 8px 8px 0; }
+.lenedit input { width: 48px; border-radius: 0; margin: 0 -1px; text-align: center; -moz-appearance: textfield; }
+.lenedit input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.barsinfo { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.toolbar .fitbtn { padding: 3px 8px; font-size: 0.72rem; text-transform: none; letter-spacing: 0; }
+.toolbar button { font-size: 0.82rem; padding: 4px 10px; }
+.btngroup { display: flex; }
+.btngroup button { border-radius: 0; margin-left: -1px; font-family: var(--font-mono); }
+.btngroup button:first-child { border-radius: 8px 0 0 8px; }
+.btngroup button:last-child { border-radius: 0 8px 8px 0; }
+
+/* piano roll */
+.roll { position: relative; display: flex; height: 330px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--space); }
+#cvKeys { position: sticky; left: 0; z-index: 2; flex: none; cursor: pointer; }
+#cvGrid { flex: none; cursor: crosshair; touch-action: none; }
+.hint { font-family: var(--font-mono); color: var(--dim); font-size: 0.7rem; margin-top: 10px; letter-spacing: 0.02em; }
+.hint b { color: var(--ink); font-weight: 500; }
+
+/* output */
+.phead { display: flex; align-items: center; gap: 10px 16px; margin-bottom: 10px; flex-wrap: wrap; }
+.phead h3 {
+  margin: 0; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--meteor);
+}
+.stats { display: flex; gap: 6px 16px; color: var(--dim); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; flex-wrap: wrap; }
+.stats b { font-family: var(--font-mono); color: var(--ink); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 0.78rem; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.row-btns { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.row-btns button { font-size: 0.8rem; padding: 4px 10px; background: transparent; color: var(--meteor); border-color: #3b4d63; }
+canvas.wave { width: 100%; height: 90px; display: block; border-radius: 8px; background: var(--space); cursor: pointer; }
+.detailrow { display: flex; gap: 14px; margin-top: 10px; align-items: stretch; }
+canvas.detail { flex: 1; min-width: 0; height: 110px; display: block; border-radius: 8px; background: var(--space); }
+.legend { width: 160px; font-size: 0.78rem; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.legend .muted { font-family: var(--font-mono); font-size: 0.7rem; }
+.sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+.sw.acc { background: var(--sun); }
+.sw.dim { background: var(--meteor); opacity: .6; }
+
+/* rtttl messages */
+#rtttlMsgs { margin-top: 8px; font-family: var(--font-mono); font-size: 0.74rem; }
+.msg { padding: 2px 0; color: var(--warn); }
+.msg.err { color: var(--bad); }
+.msg.ok { color: var(--ok); }
+#compat { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.78rem; }
+.chip {
+  font-family: var(--font-mono); font-size: 0.72rem; padding: 2px 9px; border-radius: 99px;
+  border: 1px solid var(--line); font-variant-numeric: tabular-nums;
+}
+.chip.t { border-color: #3b4d63; color: var(--meteor); }
+canvas.respcv { width: 100%; height: 130px; display: block; background: var(--space); border-radius: 10px; }
+.ctl textarea { font-size: 11.5px; }
+.ladder { display: flex; flex-direction: column; gap: 6px; }
+.step { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.step.needed { border-color: #5a4524; }
+.step.done { border-color: #2b4a48; }
+.step.none, .step.covered { opacity: 0.6; }
+.step.impossible { border-color: #6b3a30; }
+.stephead { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 0.78rem; }
+.stephead .muted { font-size: 0.7rem; }
+.stepn { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line2); display: inline-grid; place-items: center; font-size: 0.66rem; }
+.badge { margin-left: auto; font-size: 0.68rem; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line2); }
+.badge.ok { color: var(--ok); border-color: #2b4a48; }
+.badge.need { color: var(--sun); border-color: #5a4524; }
+.badge.bad { color: var(--bad); border-color: #6b3a30; }
+.comp { display: grid; grid-template-columns: minmax(130px, 200px) 1fr; gap: 2px 10px; margin-top: 6px; padding-left: 28px; font-size: 0.74rem; }
+.comp .muted { font-size: 0.7rem; }
+.compn { color: var(--ink); }
+.compfor { grid-column: 2; color: var(--meteor); font-size: 0.68rem; }
+@media (max-width: 700px) { .comp { grid-template-columns: 1fr; } .compfor { grid-column: 1; } }
+.chip.w { border-color: #6b3a30; color: var(--bad); }
+.tiers { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.tierhead { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--meteor); font-weight: 600; }
+.tier { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tiert { font-size: 0.72rem; font-weight: 600; min-width: 112px; }
+.tier .muted { font-size: 0.7rem; margin-right: 4px; }
+.chip.x { border-color: #5a4524; color: var(--sun); }
+
+/* synth panel */
+.synth { padding: 4px 16px 16px; }
+.sec { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.sec:last-child { border-bottom: none; }
+.sec h4 { margin: 0 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--meteor); }
+.sec .sub { margin: 0 0 10px; color: var(--dim); font-size: 0.78rem; }
+.ctl { margin: 10px 0; }
+.ctl[hidden] { display: none; }
+.ctl label {
+  display: flex; justify-content: space-between; align-items: baseline; color: var(--dim);
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px;
+}
+.ctl output { font-family: var(--font-mono); color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--sun); }
+.seg { display: flex; flex-wrap: wrap; gap: 5px; }
+.seg button { padding: 4px 8px; font-size: 0.78rem; flex: 1; }
+.ctl-toggle label { justify-content: flex-start; gap: 8px; color: var(--ink); cursor: pointer; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+.ctl-toggle input { accent-color: var(--sun); }
+.harm { display: flex; gap: 6px; justify-content: space-between; height: 92px; }
+.harm div { display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-mono); font-size: 0.65rem; color: var(--dim); }
+.harm input { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 76px; }
+canvas.adsr { width: 100%; height: 64px; display: block; background: var(--space); border-radius: 10px; }
+.ctl select { width: 100%; font-family: var(--font-mono); font-size: 13px; }
+.sec[hidden], .seg button[hidden] { display: none; }
+.sec.adv { border-left: 2px solid var(--sun); margin-left: -16px; padding-left: 14px; }
+.advtag { font-size: 0.6rem; letter-spacing: 0.08em; color: var(--sun); border: 1px solid #5a4524; border-radius: 99px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+canvas.drawcv { width: 100%; height: 96px; display: block; background: var(--space); border-radius: 10px; cursor: crosshair; touch-action: none; }
+canvas.smpcv { width: 100%; height: 70px; display: block; background: var(--space); border-radius: 10px; margin-top: 8px; }
+.seg.mini { margin-top: 8px; }
+.seg.mini button { font-size: 0.72rem; padding: 3px 6px; }
+.loadbtn { display: block; text-align: center; background: transparent; color: var(--meteor); border-color: #3b4d63; font-size: 0.82rem; }
+.smpinfo { margin-top: 8px; font-size: 0.78rem; }
+.smpflash { margin-top: 8px; font-size: 0.74rem; color: var(--dim); }
+.smpflash b { color: var(--sun); font-weight: 500; }
+.ctl .sub { margin: 0; }
+.resetbtn { white-space: normal; line-height: 1.35; }
+.resetbtn { width: 100%; margin-top: 12px; background: transparent; color: var(--meteor); border-color: #3b4d63; font-size: 0.82rem; }
+
+#toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--panel2); border: 1px solid var(--line2); padding: 8px 14px; border-radius: 10px;
+  font-family: var(--font-mono); font-size: 0.78rem;
+  opacity: 0; transition: .2s; pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translateX(-50%); }
+
+@media (max-width: 1150px) {
+  /* Stacked layout: the page scrolls and every panel takes its natural height (no squeezing into one screen) */
+  html, body { height: auto; }
+  body { overflow: auto; }
+  .layout { flex: none; min-height: auto; grid-template-columns: minmax(0, 1fr); padding: 0 16px 16px; }
+  .top { padding: 16px; }
+  .exports { margin-left: 0; flex-wrap: wrap; }
+  .lib, .synth, .center { overflow: visible; min-height: auto; }
+  .lib { max-height: 420px; overflow-y: auto; } /* long preset list scrolls inside its panel */
+}
+/* Phones: keep Play / engine switch / Loop reachable at the bottom while editing further down */
+@media (max-width: 700px) {
+  .transport {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; justify-content: center; gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(16, 18, 31, 0.96); border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+    flex-wrap: nowrap;
+  }
+  .transport #btnPlay { min-width: 0; padding: 6px 12px; }
+  .transport .abswitch button { padding: 4px 9px; font-size: 0.76rem; }
+  .transport > button:not(#btnPlay) { padding: 6px 10px; }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+
+/* keep the header on one row on desktop; the blurb gives way first */
+@media (min-width: 1151px) {
+  .top { flex-wrap: nowrap; }
+  .brand { flex: 1 1 auto; flex-wrap: nowrap; }
+  .brand h1 { white-space: nowrap; }
+  .brand .sub { flex: 1 1 auto; min-width: 0; }
+  .transport, .exports { flex: none; }
+}
+@media (min-width: 1151px) and (max-width: 1640px) { .brand .sub { display: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Buzzer <b>Sound Lab</b></h1>
+    <p class="sub">Compose alert patterns, shape them with an enhanced synth, and A/B them against what today's RTTTL buzzer can play.</p>
+  </div>
+  <div class="transport">
+    <button id="btnPlay" class="primary" title="Space — play / stop">▶ Play</button>
+    <div class="abswitch" id="abSwitch" role="radiogroup" aria-label="Sound engine" title="R — switch engine (live while playing)">
+      <button role="radio" data-mode="enh" aria-checked="true">Enhanced</button>
+      <button role="radio" data-mode="rtttl" aria-checked="false">RTTTL today</button>
+      <span class="knob" aria-hidden="true"></span>
+    </div>
+    <button id="btnLoop" class="loop" aria-pressed="false" title="L — repeat playback until stopped">⟲ Loop</button>
+  </div>
+  <div class="exports">
+    <button id="btnWav">Export WAV</button>
+    <button id="btnJson">Export JSON</button>
+    <label class="btn">Import JSON<input type="file" id="fileJson" accept=".json,application/json" hidden></label>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="lib panel">
+    <div class="lib-actions">
+      <button id="btnNew">+ New</button>
+      <button id="btnSave">Save</button>
+      <button id="btnDup">Duplicate</button>
+    </div>
+    <div id="libList"></div>
+  </aside>
+
+  <section class="center">
+    <div class="panel">
+      <div class="soundbar">
+        <span class="catdot" id="catDot"></span>
+        <input id="inName" class="name" spellcheck="false" aria-label="Sound name">
+        <select id="selCat" aria-label="Category"></select>
+        <div class="cathint" id="catHint"></div>
+      </div>
+      <div class="toolbar">
+        <span class="btngroup tools" role="group" aria-label="Edit tool">
+          <button id="toolDraw" title="B — click to add notes; Shift-drag selects">✎ Draw</button><button id="toolSelect" title="V — drag a rectangle to select notes">⬚ Select</button>
+        </span>
+        <span id="selInfo" class="selinfo"></span>
+        <label>BPM <input type="number" id="inBpm" min="25" max="900"></label>
+        <label>Grid <select id="selGrid"><option value="2">1/16</option><option value="1">1/32</option></select></label>
+        <label>New note <select id="selLen"></select></label>
+        <label>Length
+          <span class="lenedit">
+            <button id="btnBarsDown" title="One bar shorter">−</button><input type="number" id="inBars" min="1" max="64" aria-label="Length in bars"><button id="btnBarsUp" title="One bar longer">+</button>
+          </span>
+          <span id="barsInfo" class="barsinfo"></span>
+          <button id="btnFit" class="fitbtn" title="Shrink the length to end at the last note">Fit</button>
+        </label>
+        <label>Repeat <input type="number" id="inRepeat" min="1" max="16"></label>
+        <label>Gap <input type="number" id="inGap" min="0" max="5000" step="50"> ms</label>
+        <span class="sp"></span>
+        <div class="btngroup">
+          <button id="btnDown" title="Transpose down 1 semitone">−1</button>
+          <button id="btnUp" title="Transpose up 1 semitone">+1</button>
+          <button id="btnOctDown" title="Octave down">−8va</button>
+          <button id="btnOctUp" title="Octave up">+8va</button>
+        </div>
+        <button id="btnUndo" title="⌘Z">Undo</button>
+        <button id="btnClear">Clear</button>
+      </div>
+      <div class="roll" id="roll"><canvas id="cvKeys"></canvas><canvas id="cvGrid"></canvas></div>
+      <div class="hint"><b>Draw</b>: click to add, drag to lengthen, click a note to delete. <b>Select</b> (or Shift-drag): drag a rectangle; drag selected notes to move them together, an edge to resize · <b>⌫</b> delete · <b>⌘A</b> all · <b>⌘C/⌘V</b> copy/paste after · <b>⌘D</b> duplicate · <b>arrows</b> nudge (⇧ = bar/octave) · <b>B/V</b> tools · click keys to audition · <b>Space</b> play / stop · <b>R</b> switch Enhanced ⇄ RTTTL today · <b>L</b> loop · <b>⌘Z</b> undo. The tinted band is the piezo's loud zone.</div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><h3>Rendered output</h3><div class="stats" id="stats"></div></div>
+      <canvas id="cvWave" class="wave" title="Click to inspect the waveform at that point"></canvas>
+      <div class="detailrow">
+        <canvas id="cvDetail" class="detail"></canvas>
+        <div class="legend">
+          <div><i class="sw acc"></i>Enhanced engine</div>
+          <div><i class="sw dim"></i>RTTTL today</div>
+          <div class="muted" id="detailLabel"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="phead"><h3>RTTTL export</h3>
+        <div class="row-btns">
+          <button id="btnCopy">Copy</button>
+          <button id="btnWavR">WAV of RTTTL version</button>
+          <button id="btnImport" title="Replace the composition with the RTTTL text">Import text ↑</button>
+        </div>
+      </div>
+      <textarea id="taRtttl" spellcheck="false" rows="3"></textarea>
+      <div id="rtttlMsgs"></div>
+      <div id="compat"></div>
+    </div>
+  </section>
+
+  <aside class="synth panel" id="synth"></aside>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+/* Buzzer Sound Lab — compose alert sounds, hear them with an enhanced synth engine
+   and A/B against what the current RTTTL buzzer (rtttl-play semantics) can play. */
+
+const $ = (s, el = document) => el.querySelector(s);
+const SR = 44100;          // render sample rate
+const TPB = 8;             // ticks per beat (1 tick = 1/32 note, quarter note = 1 beat)
+const BAR = 32;            // ticks per 4/4 bar
+const MAX_BARS = 64, DEFAULT_BARS = 16;
+const MIDI_LO = 60, MIDI_HI = 107;   // C4..B7 = RTTTL octaves 4–7
+const ROWS = MIDI_HI - MIDI_LO + 1;
+const NOTE_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
+const RTTTL_BPMS = [25, 28, 31, 35, 40, 45, 50, 56, 63, 70, 80, 90, 100, 112, 125, 140, 160, 180, 200, 225, 250, 285, 320, 355, 400, 450, 500, 565, 635, 715, 800, 900];
+// rtttl-play: C4 = 261.63 Hz, equal temperament
+const midiToHz = m => 261.63 * Math.pow(2, (m - 60) / 12);
+const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
+const noteLabel = m => NOTE_NAMES[m % 12].toUpperCase() + (Math.floor(m / 12) - 1);
+const clone = o => JSON.parse(JSON.stringify(o));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let uid = 1;
+const nid = () => 'n' + (uid++);
+
+const CATEGORIES = {
+  critical: { label: 'Critical / safety', color: '#ff5d6c', hint: 'Safety-critical: fast hi-lo or rapid pulses in the loud zone, repeats until acknowledged, never fades out.' },
+  tamper:   { label: 'Tamper',            color: '#b383ff', hint: 'Needs a distinct signature (chirps / sweeps) so it can never be confused with other alerts.' },
+  error:    { label: 'Error',             color: '#ff8a4c', hint: 'Something failed: falling or flat pitch, firm attack, 2–3 events, then stop.' },
+  warning:  { label: 'Warning',           color: '#f5b942', hint: 'Needs attention: steady pulses in the piezo loud zone, repeated with pauses. Escalate with tempo.' },
+  notify:   { label: 'Notification',      color: '#4aa3ff', hint: 'Neutral and brief: mid pitch, one event, no repetition.' },
+  confirm:  { label: 'Confirmation',      color: '#3ecf8e', hint: 'Short, soft, rising. 1–2 notes, under ~400 ms, gentle attack and fade.' },
+  custom:   { label: 'Custom',            color: '#9aa4b2', hint: 'Free experimentation.' },
+};
+
+const defaultSynth = (o = {}) => Object.assign({
+  wave: 'square', duty: 50, harmonics: [1, 0, 0.33, 0, 0.2, 0, 0.14, 0],
+  a: 0, d: 0, s: 1, r: 0,                       // ms / ms / level / ms
+  sweep: 0, sweepMs: 50, glide: 0, vibRate: 0, vibDepth: 0,
+  voices: 1, int2: 12, int3: 7, detune: 0, voiceMix: 0.5,
+  bits: 16, rate: 44100, gain: 1,
+  // advanced engines
+  drawn: Array.from({ length: 64 }, (_, i) => +Math.sin(2 * Math.PI * i / 64).toFixed(3)),
+  fmRatio: 2, fmIndex: 3, fmEnv: 0.6,
+  pwmFrom: 50, pwmTo: 10, pwmMs: 200,
+  smpId: null, smpName: '', smpRoot: 84, smpFine: 0, smpLoop: false, smpStart: 0, smpEnd: 1,
+}, o);
+const ADV_WAVES = ['draw', 'fm', 'pwm', 'sample'];
+const DRIVE = 0.7;   // digital amplitude that stands for 100% drive (a full 0–V square) — leaves headroom for the simulation
+const WAVE_LABEL = { square: 'Square', triangle: 'Triangle', sine: 'Sine', saw: 'Saw', harmonic: 'Harmonics', noise: 'Noise',
+  draw: 'Drawn waveform', fm: 'FM synthesis', pwm: 'Pulse-width sweep', sample: 'Sampler' };
+
+function makeSound(o) {
+  return {
+    id: o.id || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+    name: o.name || 'Untitled', category: o.category || 'custom',
+    bpm: o.bpm || 125, grid: o.grid || 2, bars: o.bars || 1,
+    notes: (o.notes || []).map(n => Array.isArray(n) ? { id: nid(), midi: n[0], start: n[1], len: n[2] } : { ...n, id: nid() }),
+    synth: defaultSynth(o.synth || {}),
+    pattern: Object.assign({ repeat: 1, gapMs: 300 }, o.pattern || {}),
+  };
+}
+
+/* notes: [midi, startTick, lenTick] — 1 tick = 1/32 note */
+const PRESETS = [
+  makeSound({ id: 'p-crit-hilo', name: 'Safety hi-lo', category: 'critical', bpm: 200,
+    notes: [[95, 0, 4], [88, 4, 4], [95, 8, 4], [88, 12, 4], [95, 16, 4], [88, 20, 4], [95, 24, 4], [88, 28, 4]],
+    synth: { wave: 'square', a: 1, r: 4, glide: 12 }, pattern: { repeat: 2, gapMs: 0 } }),
+  makeSound({ id: 'p-crit-pulse', name: 'Critical rapid pulse', category: 'critical', bpm: 225,
+    notes: [[98, 0, 2], [98, 3, 2], [98, 6, 2], [98, 9, 2], [98, 12, 2]],
+    synth: { wave: 'square', duty: 40, a: 1, r: 3 }, pattern: { repeat: 3, gapMs: 0 } }),
+  makeSound({ id: 'p-tamper', name: 'Tamper chirp burst', category: 'tamper', bpm: 160,
+    notes: [[98, 0, 1], [98, 2, 1], [98, 4, 1], [101, 6, 3]],
+    synth: { wave: 'square', a: 1, d: 30, s: 0.75, r: 12, sweep: -12, sweepMs: 40 }, pattern: { repeat: 3, gapMs: 0 } }),
+  makeSound({ id: 'p-error', name: 'Fault descending', category: 'error', bpm: 125,
+    notes: [[96, 0, 3], [89, 4, 12]],
+    synth: { wave: 'square', duty: 30, a: 2, d: 220, s: 0.55, r: 90, glide: 45 }, pattern: { repeat: 1, gapMs: 300 } }),
+  makeSound({ id: 'p-warn-1', name: 'Attention ×3 (level 1)', category: 'warning', bpm: 125,
+    notes: [[96, 0, 2], [96, 4, 2], [96, 8, 2]],
+    synth: { wave: 'square', duty: 30, a: 3, r: 15 }, pattern: { repeat: 2, gapMs: 0 } }),
+  makeSound({ id: 'p-warn-2', name: 'Escalating (level 2)', category: 'warning', bpm: 180,
+    notes: [[91, 0, 2], [95, 3, 2], [98, 6, 4]],
+    synth: { wave: 'square', a: 2, r: 10 }, pattern: { repeat: 3, gapMs: 0 } }),
+  makeSound({ id: 'p-notify', name: 'Double tap', category: 'notify', bpm: 160,
+    notes: [[93, 0, 2], [93, 3, 2]],
+    synth: { wave: 'triangle', a: 1, d: 60, s: 0.2, r: 60 } }),
+  makeSound({ id: 'p-confirm', name: 'Soft confirm', category: 'confirm', bpm: 140,
+    notes: [[88, 0, 3], [95, 3, 8]],
+    synth: { wave: 'harmonic', harmonics: [1, 0.5, 0.15, 0.1, 0, 0, 0, 0], a: 4, d: 120, s: 0.35, r: 220, voices: 2, int2: 12, voiceMix: 0.25 } }),
+  makeSound({ id: 'p-brand', name: 'Branded chime (future)', category: 'confirm', bpm: 140, bars: 1,
+    notes: [[88, 0, 4], [92, 4, 4], [95, 8, 12]],
+    synth: { wave: 'harmonic', harmonics: [1, 0.3, 0.6, 0.1, 0.15, 0, 0.05, 0], a: 5, d: 300, s: 0.2, r: 420, voices: 3, int2: 12, int3: 19, detune: 4, voiceMix: 0.3 } }),
+  makeSound({ id: 'p-fm-bell', name: 'FM bell chime (adv.)', category: 'confirm', bpm: 140,
+    notes: [[91, 0, 4], [98, 4, 12]],
+    synth: { wave: 'fm', fmRatio: 3.5, fmIndex: 4, fmEnv: 1, a: 2, d: 600, s: 0, r: 500 } }),
+  makeSound({ id: 'p-pwm-alarm', name: 'PW sweep alarm (adv.)', category: 'warning', bpm: 160,
+    notes: [[93, 0, 6], [93, 8, 6]],
+    synth: { wave: 'pwm', pwmFrom: 50, pwmTo: 6, pwmMs: 220, a: 2, r: 20 }, pattern: { repeat: 3, gapMs: 0 } }),
+  makeSound({ id: 'p-plain', name: 'Plain RTTTL beep', category: 'custom', bpm: 125,
+    notes: [[96, 0, 4], [96, 8, 4]], synth: {} }),
+];
+
+/* ---------------- state ---------------- */
+const LS_SOUNDS = 'buzzerLab.sounds', LS_OUT = 'buzzerLab.out';
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+
+const state = {
+  snd: null, sourceId: null, sourceMine: false,
+  mine: lsGet(LS_SOUNDS, []),
+  out: (() => {
+    const o = Object.assign({ profile: 'mlt8530', supplyV: 5, connection: 'gpio_transistor', piezo: true, piezoFreq: 2700, piezoQ: 2.2, piezoMix: 0.8, rtttlWave: 'square',
+      encl: false, enclType: 'holes', enclDensity: 1.2, enclMembrane: false, enclHoles: 1, enclHoleD: 2, enclWall: 2, enclVol: 0.35, enclQ: 2, enclChan: 0,
+      measText: '', measDist: 10, measFit: null }, lsGet(LS_OUT, {}));
+    if (!['mlt8530', 'custom', 'piezo', 'none'].includes(o.profile)) o.profile = 'mlt8530';
+    if (!['gpio_transistor', 'gpio_direct', 'expander', 'dac_amp'].includes(o.connection)) o.connection = 'gpio_transistor';
+    return o;
+  })(),
+  newLen: 4, undo: [], lastSnap: 0,
+  render: null, rtttlRender: null, rtttl: null,
+  play: null, mode: lsGet('buzzerLab.mode', 'enh') === 'rtttl' ? 'rtttl' : 'enh', loop: lsGet('buzzerLab.loop', false), loopTimer: null, playTick: null, playT: null,
+  detailT: null, ui: [],
+  tool: lsGet('buzzerLab.tool', 'draw') === 'select' ? 'select' : 'draw', sel: new Set(), clip: null,
+  app: { advanced: lsGet('buzzerLab.advanced', false) },
+  samples: {},          // smpId -> { sr, data: Float32Array, b64 } — kept out of the sound so undo stays cheap
+  smpDetect: {},        // smpId -> last detection { hz, conf, agree, total }
+};
+
+/* ---------------- RTTTL ---------------- */
+const DUR_TOKENS = [ // [ticks, d, dotted]
+  [48, 1, true], [32, 1, false], [24, 2, true], [16, 2, false], [12, 4, true], [8, 4, false],
+  [6, 8, true], [4, 8, false], [3, 16, true], [2, 16, false], [1, 32, false]];
+const splitTicks = t => { const p = []; while (t > 0) { const k = DUR_TOKENS.find(x => x[0] <= t); p.push(k); t -= k[0]; } return p; };
+
+function exportRtttl(snd) {
+  const warnings = [], lossIds = new Set();
+  const notes = [...snd.notes].sort((a, b) => a.start - b.start || b.midi - a.midi);
+  const mono = [];
+  let overlaps = 0, split = 0;
+  for (const n of notes) {
+    const last = mono[mono.length - 1];
+    if (last && n.start < last.start + last.len) {
+      overlaps++;
+      if (n.start === last.start) { lossIds.add(n.id); continue; }   // keep the higher pitch
+      lossIds.add(last.id);
+      last.len = n.start - last.start;                              // truncate previous
+    }
+    mono.push({ ...n });
+  }
+  if (overlaps) warnings.push(`${overlaps} overlapping note(s) truncated or dropped — RTTTL plays one tone at a time.`);
+  const toks = [];
+  let cur = 0;
+  for (const n of mono) {
+    if (n.start > cur) splitTicks(n.start - cur).forEach(([, d, dot]) => toks.push({ p: true, d, dot }));
+    const parts = splitTicks(n.len);
+    if (parts.length > 1) { split++; lossIds.add(n.id); }
+    parts.forEach(([, d, dot]) => toks.push({ p: false, d, dot, midi: n.midi }));
+    cur = n.start + n.len;
+  }
+  const passEnd = snd.bars * BAR;
+  if (mono.length && cur < passEnd) splitTicks(passEnd - cur).forEach(([, d, dot]) => toks.push({ p: true, d, dot }));
+  if (split) warnings.push(`${split} note length(s) have no single RTTTL duration — exported as repeated notes (audible re-attack).`);
+  const freq = arr => { const c = {}; arr.forEach(v => c[v] = (c[v] || 0) + 1); return +Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
+  const dDef = toks.length ? freq(toks.map(t => t.d)) : 4;
+  const nts = toks.filter(t => !t.p);
+  const oDef = nts.length ? freq(nts.map(t => Math.floor(t.midi / 12) - 1)) : 6;
+  const body = toks.map(t => {
+    const d = t.d !== dDef ? t.d : '';
+    if (t.p) return `${d}p${t.dot ? '.' : ''}`;
+    const o = Math.floor(t.midi / 12) - 1;
+    return `${d}${NOTE_NAMES[t.midi % 12]}${t.dot ? '.' : ''}${o !== oDef ? o : ''}`;
+  }).join(',');
+  const name = (snd.name || 'sound').replace(/[^a-zA-Z0-9_ ]/g, '').trim().replace(/\s+/g, '_').slice(0, 10) || 'sound';
+  if (!RTTTL_BPMS.includes(+snd.bpm)) {
+    const near = RTTTL_BPMS.reduce((a, b) => Math.abs(b - snd.bpm) < Math.abs(a - snd.bpm) ? b : a);
+    warnings.push(`BPM ${snd.bpm} is not a standard RTTTL tempo (nearest: ${near}). Strict players may warn or reject it.`);
+  }
+  return { text: `${name}:d=${dDef},o=${oDef},b=${snd.bpm}:${body}`, warnings, lossIds };
+}
+
+function parseRtttl(str) {
+  const parts = str.trim().split(':');
+  if (parts.length !== 3) throw new Error('RTTTL needs three sections: name:defaults:notes');
+  const def = { d: 4, o: 6, b: 63 };
+  parts[1].split(',').map(s => s.trim().toLowerCase()).filter(Boolean).forEach(kv => {
+    const [k, v] = kv.split('=');
+    if (!['d', 'o', 'b'].includes(k) || isNaN(+v)) throw new Error(`Invalid setting "${kv}"`);
+    def[k] = +v;
+  });
+  if (![1, 2, 4, 8, 16, 32].includes(def.d)) throw new Error(`Invalid default duration d=${def.d}`);
+  const beatMs = 60000 / def.b;
+  const seq = parts[2].split(',').map(s => s.trim().toLowerCase()).filter(Boolean).map(tok => {
+    const m = tok.match(/^(1|2|4|8|16|32|64)?([a-h]#?|p)(\.?)([4-7])?(\.?)$/);
+    if (!m) throw new Error(`Cannot read note "${tok}"`);
+    const d = m[1] ? +m[1] : def.d;
+    const dot = !!(m[3] || m[5]);
+    const nn = m[2].replace('h', 'b');
+    const oct = m[4] ? +m[4] : def.o;
+    const ms = beatMs * 4 / d * (dot ? 1.5 : 1);
+    const ticks = 32 / d * (dot ? 1.5 : 1);
+    if (nn === 'p') return { midi: null, hz: 0, ms, ticks };
+    const idx = NOTE_NAMES.indexOf(nn);
+    if (idx < 0) throw new Error(`Unknown note "${nn}"`);
+    const midi = 12 * (oct + 1) + idx;
+    return { midi, hz: midiToHz(midi), ms, ticks };
+  });
+  return { name: parts[0].trim(), bpm: def.b, seq };
+}
+
+/* ---------------- synthesis ---------------- */
+function makeWavetable(h) {
+  const N = 2048, t = new Float32Array(N + 1);
+  let peak = 0;
+  for (let i = 0; i <= N; i++) {
+    let v = 0;
+    for (let k = 0; k < h.length; k++) if (h[k]) v += h[k] * Math.sin(2 * Math.PI * (k + 1) * i / N);
+    t[i] = v; peak = Math.max(peak, Math.abs(v));
+  }
+  if (peak > 0) for (let i = 0; i <= N; i++) t[i] /= peak;
+  return t;
+}
+
+// 64-point drawn cycle -> 2048-sample table (cosine interpolation, DC removed, normalised)
+function makeDrawTable(pts) {
+  const N = 2048, M = pts.length, t = new Float32Array(N + 1);
+  for (let i = 0; i <= N; i++) {
+    const x = i / N * M, k = Math.floor(x) % M, fr = x - Math.floor(x);
+    const mu = (1 - Math.cos(fr * Math.PI)) / 2;
+    t[i] = pts[k] * (1 - mu) + pts[(k + 1) % M] * mu;
+  }
+  let mean = 0; for (let i = 0; i < N; i++) mean += t[i]; mean /= N;
+  let peak = 0; for (let i = 0; i <= N; i++) { t[i] -= mean; peak = Math.max(peak, Math.abs(t[i])); }
+  if (peak > 0) for (let i = 0; i <= N; i++) t[i] /= peak;
+  return t;
+}
+
+function renderVoice(out, t0, dur, midi, detCents, g, glideSemis, S, table, smp) {
+  const a = S.a / 1000, d = S.d / 1000, s = S.s, r = S.r / 1000;
+  const env = t => {
+    if (t < a) return t / a;
+    t -= a;
+    if (t < d) return 1 - (1 - s) * (t / d);
+    return s;
+  };
+  const offLevel = env(dur);
+  const i0 = Math.round(t0 * SR), N = Math.ceil((dur + r) * SR);
+  const f0 = midiToHz(midi) * Math.pow(2, detCents / 1200);
+  const sweepS = S.sweepMs / 1000, glideS = S.glide / 1000;
+  const duty = S.duty / 100, dc = 2 * duty - 1, sqNorm = 1 + Math.abs(dc);
+  let ph = 0, phM = 0, nz = Math.random() * 2 - 1;
+  const pwmS = Math.max(0.001, S.pwmMs / 1000);
+  // sampler state
+  const sLen = smp ? smp.data.length : 0, sA = smp ? Math.floor(S.smpStart * sLen) : 0;
+  const sB = smp ? Math.max(sA + 2, Math.min(sLen - 1, Math.floor(S.smpEnd * sLen))) : 0;
+  const sStep = smp ? smp.sr / SR / rootHz(S) : 0;
+  let pos = sA;
+  for (let i = 0; i < N && i0 + i < out.length; i++) {
+    const t = i / SR;
+    let semis = 0;
+    if (S.sweep && t < sweepS) semis += S.sweep * (1 - t / sweepS);
+    if (glideSemis && glideS > 0 && t < glideS) semis += glideSemis * (1 - t / glideS);
+    if (S.vibDepth && S.vibRate) semis += S.vibDepth / 100 * Math.sin(2 * Math.PI * S.vibRate * t);
+    const f = semis ? f0 * Math.pow(2, semis / 12) : f0;
+    ph += f / SR;
+    if (ph >= 1) { ph -= Math.floor(ph); nz = Math.random() * 2 - 1; }
+    const e = t < dur ? env(t) : (r > 0 ? offLevel * Math.max(0, 1 - (t - dur) / r) : 0);
+    let w;
+    switch (S.wave) {
+      case 'square': w = ((ph < duty ? 1 : -1) - dc) / sqNorm; break;
+      case 'draw': { const x = ph * 2048, k = x | 0; w = table[k] + (table[k + 1] - table[k]) * (x - k); break; }
+      case 'fm': {
+        phM += f * S.fmRatio / SR; if (phM >= 1) phM -= Math.floor(phM);
+        const I = S.fmIndex * (1 - S.fmEnv + S.fmEnv * e);
+        w = Math.sin(2 * Math.PI * ph + I * Math.sin(2 * Math.PI * phM)); break;
+      }
+      case 'pwm': {
+        const dt = (S.pwmFrom + (S.pwmTo - S.pwmFrom) * Math.min(1, t / pwmS)) / 100, dcc = 2 * dt - 1;
+        w = ((ph < dt ? 1 : -1) - dcc) / (1 + Math.abs(dcc)); break;
+      }
+      case 'sample': {
+        if (!smp || pos < 0) { w = 0; break; }
+        const k = pos | 0; w = smp.data[k] + (smp.data[k + 1] - smp.data[k]) * (pos - k);
+        pos += f * sStep;
+        if (pos >= sB) pos = S.smpLoop ? sA + (pos - sA) % (sB - sA) : -1;
+        break;
+      }
+      case 'triangle': w = 1 - 4 * Math.abs(ph - 0.5); break;
+      case 'saw': w = 2 * ph - 1; break;
+      case 'sine': w = Math.sin(2 * Math.PI * ph); break;
+      case 'harmonic': { const x = ph * 2048, k = x | 0; w = table[k] + (table[k + 1] - table[k]) * (x - k); break; }
+      case 'noise': w = nz; break;
+      default: w = 0;
+    }
+    out[i0 + i] += w * e * g;
+  }
+}
+
+function synthEnhanced(snd) {
+  const S = snd.synth, tickS = 60 / snd.bpm / TPB;
+  const notes = [...snd.notes].sort((a, b) => a.start - b.start || b.midi - a.midi);
+  const endTick = notes.reduce((m, n) => Math.max(m, n.start + n.len), 0);
+  const passTick = Math.max(endTick, snd.bars * BAR);      // one pass lasts the whole length in bars
+  const len = Math.max(1, Math.ceil((passTick * tickS + S.r / 1000 + 0.01) * SR));
+  const out = new Float32Array(len);
+  const table = S.wave === 'harmonic' ? makeWavetable(S.harmonics) : S.wave === 'draw' ? makeDrawTable(S.drawn) : null;
+  const smp = S.wave === 'sample' ? state.samples[S.smpId] || null : null;
+  const voices = [{ int: 0, det: 0, g: 1 }];
+  if (S.voices >= 2) voices.push({ int: S.int2, det: S.detune, g: S.voiceMix });
+  if (S.voices >= 3) voices.push({ int: S.int3, det: -S.detune, g: S.voiceMix });
+  const gsum = voices.reduce((a, v) => a + v.g, 0) || 1;
+  notes.forEach((n, i) => {
+    let prev = null;
+    for (let j = i - 1; j >= 0; j--) { const p = notes[j]; if (p.start < n.start && p.start + p.len >= n.start - 1) { prev = p; break; } }
+    voices.forEach(v => renderVoice(out, n.start * tickS, n.len * tickS, n.midi + v.int, v.det, v.g / gsum,
+      prev ? prev.midi - n.midi : 0, S, table, smp));
+  });
+  let peak = 0;
+  for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]));
+  const norm = peak > 1 ? 1 / peak : 1;
+  const hold = S.rate < SR ? SR / S.rate : 1;
+  const q = Math.pow(2, S.bits - 1);
+  let held = 0;
+  for (let i = 0; i < len; i++) {
+    let v = out[i] * norm * S.gain * DRIVE;
+    if (hold > 1) { if (Math.floor(i / hold) !== Math.floor((i - 1) / hold) || i === 0) held = v; v = held; }
+    if (S.bits < 16) v = clamp(Math.round(v * q) / q, -1, 1);
+    out[i] = v;
+  }
+  return { buf: out, iterS: passTick * tickS };
+}
+
+function synthRtttl(seq, wave) {
+  const totalMs = seq.reduce((a, s) => a + s.ms, 0);
+  const buf = new Float32Array(Math.max(1, Math.ceil(totalMs / 1000 * SR)));
+  let t = 0;
+  for (const s of seq) {
+    const i0 = Math.round(t / 1000 * SR), n = Math.round(s.ms / 1000 * SR);
+    if (s.hz > 0) {
+      const inc = s.hz / SR; let ph = 0;
+      for (let i = 0; i < n && i0 + i < buf.length; i++) {
+        ph += inc; ph -= Math.floor(ph);
+        buf[i0 + i] = (wave === 'triangle' ? 1 - 4 * Math.abs(ph - 0.5) : (ph < 0.5 ? 1 : -1)) * DRIVE;
+      }
+    }
+    t += s.ms;
+  }
+  return { buf, iterS: totalMs / 1000 };
+}
+
+function assemble(one, snd) {
+  const rep = clamp(snd.pattern.repeat | 0 || 1, 1, 16), gap = Math.max(0, snd.pattern.gapMs) / 1000;
+  const stride = one.iterS + gap;
+  const total = Math.ceil(stride * (rep - 1) * SR) + one.buf.length;
+  const buf = new Float32Array(Math.max(1, total));
+  for (let k = 0; k < rep; k++) {
+    const off = Math.round(k * stride * SR);
+    for (let i = 0; i < one.buf.length && off + i < buf.length; i++) buf[off + i] += one.buf[i];
+  }
+  return { buf, stride, iterS: one.iterS, repeat: rep, tickS: 60 / snd.bpm / TPB };
+}
+
+/* ---------------- hardware simulation ----------------
+   MLT-8530: electromagnetic, passive, 16 Ω coil, resonance 2.7 kHz, 80 dB @ 10 cm with a 50% square at 5 V (Huaneng datasheet).
+   Chain = transducer (resonant band-pass with a little dry signal) → optional measured response (peaking EQs)
+           → optional enclosure (Helmholtz chamber = resonant low-pass, outlet channel = peak) → voltage / connection gain. */
+const HW = { mlt8530: { label: 'LS-MLT-8530', f: 2700, q: 2.5, mix: 0.9, boost: 1.0, ratedDb: 80, ratedV: 5 } };
+const CONNECTIONS = {
+  gpio_transistor: { label: 'ESP32 GPIO → transistor (typical)', gain: 1,
+    note: 'Any output-capable GPIO can be routed to the LEDC / I²S / sigma-delta hardware, so tone mode and audio mode both work. Avoid input-only pins (34–39 on the classic ESP32) and strapping pins (the buzzer can chirp at boot).' },
+  gpio_direct: { label: 'ESP32 GPIO → buzzer directly', gain: 0.26,
+    note: 'Same features, but the 16 Ω coil would draw ≈200 mA at 3.3 V against a 20–40 mA pin limit, and there is no flyback diode. Simulated with a current-limiting resistor (≈ −12 dB). Needs a hardware fix.' },
+  expander: { label: 'I/O expander / plain on-off output', gain: 1,
+    note: 'No hardware PWM: software has to toggle the pin over a bus (I²C ≈ 0.1 ms per write). Simple, slightly jittery beeps are the ceiling — no fades, sweeps or audio mode.' },
+  dac_amp: { label: 'ESP32 DAC → amplifier', gain: 1,
+    note: 'Classic ESP32 only (GPIO25/26, 8-bit; S2/S3/C3/C6 have no DAC). A real amplifier drives the coil both ways, so audio mode is cleaner. The transducer limits stay.' },
+};
+function biq(type, f, q, gainDb = 0) {
+  const w = 2 * Math.PI * Math.min(f, SR * 0.45) / SR, cw = Math.cos(w), al = Math.sin(w) / (2 * q);
+  let b0, b1, b2, a0, a1, a2;
+  if (type === 'lp1') { const K = Math.tan(Math.PI * Math.min(f, SR * 0.45) / SR); return [K / (1 + K), K / (1 + K), 0, (K - 1) / (K + 1), 0]; }   // 6 dB/oct
+  if (type === 'gain') return [Math.pow(10, gainDb / 20), 0, 0, 0, 0];
+  if (type === 'bp') { b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; }
+  else if (type === 'lp') { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; }
+  else { const A = Math.pow(10, gainDb / 40); b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; }
+  return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+}
+function biqRun(b, c) {
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < b.length; i++) { const x = b[i], y = c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; b[i] = y; }
+}
+function biqResp(c, f) {   // complex H(e^jw)
+  const w = 2 * Math.PI * f / SR, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+  const nr = c[0] + c[1] * c1 + c[2] * c2, ni = -(c[1] * s1 + c[2] * s2);
+  const dr = 1 + c[3] * c1 + c[4] * c2, di = -(c[3] * s1 + c[4] * s2), dd = dr * dr + di * di;
+  return { re: (nr * dr + ni * di) / dd, im: (ni * dr - nr * di) / dd };
+}
+// Helmholtz chamber: f = c/2π · √(A / (V · L_eff)), L_eff = wall + 1.7 r ; outlet channel ≈ quarter wave
+function enclosureInfo(O = state.out) {
+  const r = O.enclHoleD / 2, A = O.enclHoles * Math.PI * r * r, Leff = O.enclWall + 1.7 * r, V = O.enclVol * 1000, c = 343000;
+  return { f: c / (2 * Math.PI) * Math.sqrt(A / (V * Leff)), fc: O.enclChan > 0 ? c / (4 * (O.enclChan + 0.6 * r)) : null, A, Leff };
+}
+// Sealed housing (no opening): sound has to pass through the wall. Mass law (field incidence):
+// TL ≈ 20·log10(f · m) − 47 dB, m = surface density in kg/m² → behaves like a 6 dB/oct low-pass with corner f0 = 10^(47/20) / m
+function wallInfo(O = state.out) {
+  const m = O.enclDensity * O.enclWall, f0 = Math.pow(10, 47 / 20) / m;   // g/cm³ × mm = kg/m²
+  const tl = f => Math.max(0, 20 * Math.log10(f * m) - 47);
+  return { m, f0, tl };
+}
+const MEMBRANE_DB = -3;
+function enclosureStages(O = state.out) {
+  if (!O.encl || O.profile === 'none') return [];
+  if (O.enclType === 'sealed') return [{ c: biq('lp1', wallInfo(O).f0, 0.707) }];
+  const e = enclosureInfo(O), st = [{ c: biq('lp', e.f, O.enclQ) }];
+  if (e.fc) st.push({ c: biq('peak', e.fc, 4, 4) });
+  if (O.enclMembrane) st.push({ c: biq('gain', 1000, 1, MEMBRANE_DB) });
+  return st;
+}
+const isBuzzerProfile = (O = state.out) => O.profile === 'mlt8530' || O.profile === 'custom';
+function hwChain(O = state.out, opt = {}) {
+  let tr = null, stages = [], vgain = 1, ref = null;
+  if (O.profile === 'mlt8530') {
+    const h = HW.mlt8530;
+    tr = { c: biq('bp', h.f, h.q), mix: h.mix, boost: h.boost };
+    if (!opt.forRef) vgain = O.supplyV / h.ratedV * CONNECTIONS[O.connection].gain;
+    ref = { hz: h.f, db: h.ratedDb };
+  } else if (O.profile === 'piezo') {
+    tr = { c: biq('bp', O.piezoFreq, O.piezoQ), mix: O.piezoMix, boost: 1.6 };
+  } else if (O.profile === 'custom' && O.measFit) {
+    stages = O.measFit.filters.map(p => ({ c: biq('peak', p.f, p.q, p.g) }));
+    ref = { hz: O.measFit.peakHz, db: O.measFit.peakDb + 20 * Math.log10(O.measDist / 10) };
+  }
+  if (!opt.forRef && !opt.noEncl) stages = stages.concat(enclosureStages(O));
+  if (!tr && !stages.length && vgain === 1) return null;
+  return { tr, stages, vgain, ref };
+}
+function chainMag(ch, f) {
+  if (!ch) return 1;
+  let re = 1, im = 0;
+  if (ch.tr) { const h = biqResp(ch.tr.c, f); re = ch.tr.mix * ch.tr.boost * h.re + (1 - ch.tr.mix); im = ch.tr.mix * ch.tr.boost * h.im; }
+  let m = Math.hypot(re, im);
+  for (const st of ch.stages) { const h = biqResp(st.c, f); m *= Math.hypot(h.re, h.im); }
+  return m * ch.vgain;
+}
+const chainDb = (ch, f) => 20 * Math.log10(Math.max(1e-6, chainMag(ch, f)));
+const LOGF = Array.from({ length: 72 }, (_, i) => 100 * Math.pow(120, i / 71));   // 100 Hz – 12 kHz
+const chainPeak = ch => Math.max(...LOGF.map(f => chainMag(ch, f)));
+function applyChain(b, ch) {
+  if (ch.tr) {
+    const c = ch.tr.c, mix = ch.tr.mix, k = mix * ch.tr.boost;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < b.length; i++) { const x = b[i], y = c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; b[i] = k * y + (1 - mix) * x; }
+  }
+  for (const st of ch.stages) biqRun(b, st.c);
+  if (ch.vgain !== 1) for (let i = 0; i < b.length; i++) b[i] *= ch.vgain;
+}
+function resFreq(O = state.out) {
+  if (O.profile === 'mlt8530') return HW.mlt8530.f;
+  if (O.profile === 'piezo') return O.piezoFreq;
+  if (O.profile === 'custom') return O.measFit?.peakHz || null;
+  return null;
+}
+function outputSim(r) {
+  const ch = hwChain(), b = r.buf;
+  r.trim = 1;
+  if (ch) {
+    applyChain(b, ch);
+    const pk = chainPeak(ch);               // keep resonant boosts from clipping the preview; the loudness estimate undoes this
+    if (pk > 1) { r.trim = 1 / pk; for (let i = 0; i < b.length; i++) b[i] *= r.trim; }
+  }
+  let peak = 0, sq = 0;
+  for (let i = 0; i < b.length; i++) { b[i] = clamp(b[i], -1, 1); peak = Math.max(peak, Math.abs(b[i])); sq += b[i] * b[i]; }
+  r.peak = peak; r.rms = Math.sqrt(sq / b.length);
+  return r;
+}
+// loudest 20 ms window — what a listener perceives as "how loud the alert is"
+function winRms(b) {
+  const W = 882; let best = 0;
+  for (let i = 0; i + W <= b.length; i += 441) { let s = 0; for (let k = i; k < i + W; k += 2) s += b[k] * b[k]; best = Math.max(best, s / (W / 2)); }
+  return Math.sqrt(best);
+}
+let refCache = { key: null, val: 0 };
+function refRms() {   // reference: 50% square at the profile's peak, full drive, rated conditions, no enclosure
+  const ch = hwChain(state.out, { forRef: true });
+  if (!ch?.ref) return 0;
+  const key = JSON.stringify([ch.ref, ch.tr?.c, ch.stages.map(s => s.c)]);
+  if (refCache.key === key) return refCache.val;
+  const n = Math.round(0.3 * SR), b = new Float32Array(n);
+  for (let i = 0; i < n; i++) b[i] = ((i * ch.ref.hz / SR) % 1 < 0.5 ? 1 : -1) * DRIVE;
+  applyChain(b, ch);
+  refCache = { key, val: winRms(b) };
+  return refCache.val;
+}
+function splEstimate(r) {
+  const ch = hwChain(), ref = hwChain(state.out, { forRef: true })?.ref;
+  if (!ch || !ref || !r) return null;
+  const v = winRms(r.buf) / (r.trim || 1), rr = refRms();
+  return v > 0 && rr > 0 ? ref.db + 20 * Math.log10(v / rr) : null;
+}
+
+/* ---------------- measured profile ---------------- */
+function parseMeasurement(text) {
+  const pts = [];
+  for (const line of (text || '').split('\n')) {
+    const l = line.trim(); if (!l || l.startsWith('#')) continue;
+    const parts = l.split(/[,;\t ]+/).filter(Boolean); if (parts.length < 2) continue;
+    let hz;
+    if (/^[\d.]+$/.test(parts[0])) hz = parseFloat(parts[0]);
+    else {
+      const m = parts[0].toLowerCase().match(/^([a-g])(#?)(\d)$/); if (!m) continue;
+      hz = midiToHz(12 * (+m[3] + 1) + NOTE_NAMES.indexOf(m[1] + m[2]));
+    }
+    const nums = parts.slice(1).map(Number).filter(Number.isFinite);
+    if (!nums.length || !(hz > 20 && hz < 20000)) continue;
+    pts.push({ hz, db: nums[nums.length - 1] });
+  }
+  return pts.sort((a, b) => a.hz - b.hz);
+}
+// Greedy fit of up to 20 peaking filters to the measured curve (relative to its loudest point)
+function fitResponse(pts) {
+  const pk = pts.reduce((a, b) => b.db > a.db ? b : a);
+  const lf = pts.map(p => Math.log(p.hz)), n = pts.length;
+  const tgt = f => {
+    const x = Math.log(f);
+    if (x <= lf[0]) return pts[0].db - pk.db;
+    if (x >= lf[n - 1]) return pts[n - 1].db - pk.db;
+    let i = 0; while (lf[i + 1] < x) i++;
+    const t = (x - lf[i]) / (lf[i + 1] - lf[i]);
+    return pts[i].db + (pts[i + 1].db - pts[i].db) * t - pk.db;
+  };
+  const lo = Math.max(100, pts[0].hz / 1.5), hi = Math.min(15000, pts[n - 1].hz * 1.5);
+  const grid = Array.from({ length: 90 }, (_, i) => lo * Math.pow(hi / lo, i / 89));
+  const filters = [];
+  const resp = f => filters.reduce((s, p) => { const h = biqResp(biq('peak', p.f, p.q, p.g), f); return s + 20 * Math.log10(Math.hypot(h.re, h.im)); }, 0);
+  const errs = () => grid.map(f => tgt(f) - resp(f));
+  for (let it = 0; it < 20; it++) {
+    const e = errs(); let bi = 0; e.forEach((v, i) => { if (Math.abs(v) > Math.abs(e[bi])) bi = i; });
+    if (Math.abs(e[bi]) < 0.75) break;
+    filters.push({ f: grid[bi], q: 1.2, g: clamp(e[bi], -30, 24) });
+  }
+  for (let pass = 0; pass < 4; pass++) for (const p of filters) {
+    const e = errs(), near = grid.map((f, i) => [f, e[i]]).filter(([f]) => Math.abs(Math.log2(f / p.f)) < 1 / 3);
+    if (near.length) p.g = clamp(p.g + 0.8 * near.reduce((a, [, v]) => a + v, 0) / near.length, -40, 30);
+  }
+  const e = errs().filter((_, i) => grid[i] >= pts[0].hz && grid[i] <= pts[n - 1].hz);
+  return { filters, peakHz: pk.hz, peakDb: pk.db, n, rmsErr: Math.sqrt(e.reduce((a, v) => a + v * v, 0) / Math.max(1, e.length)),
+    points: pts.map(q => ({ hz: q.hz, rel: q.db - pk.db })) };
+}
+function buildMeasuredProfile() {
+  const pts = parseMeasurement(state.out.measText);
+  if (pts.length < 4) return toast('Need at least 4 readings (note or Hz, then dB)');
+  state.out.measFit = fitResponse(pts);
+  state.out.profile = 'custom';
+  changed('out');
+  toast(`Measured profile built from ${pts.length} readings (fit ±${state.out.measFit.rmsErr.toFixed(1)} dB)`);
+}
+function loadSweepSound() {
+  const notes = []; let t = 0;
+  for (let m = MIDI_LO; m <= MIDI_HI; m++) { notes.push([m, t, 16]); t += 20; }   // half note + 1/8 rest each, all 48 notes
+  loadSound(makeSound({ name: 'Measurement sweep', category: 'custom', bpm: 125, bars: Math.ceil(t / BAR), notes, synth: {} }), null, false);
+  if (!state.out.measText.trim()) {
+    state.out.measText = '# One line per note: note, dB — read at the distance set below\n' +
+      Array.from({ length: MIDI_HI - MIDI_LO + 1 }, (_, i) => noteLabel(MIDI_LO + i) + ', ').join('\n');
+    changed('out');
+  }
+  toast('Sweep loaded — export the RTTTL and play it on the charger');
+}
+
+/* ---------------- response chart ---------------- */
+let respCanvas = null;
+function drawResp(cv = respCanvas) {
+  if (!cv || !cv.isConnected || cv.closest('[hidden]')) return;
+  const W = cv.clientWidth || 280, H = cv.clientHeight || 130;
+  sizeCanvas(cv, W, H);
+  const g = ctx2d(cv), O = state.out, f0 = 150, f1 = 10000, d0 = 15, d1 = -45;
+  const X = f => Math.log(f / f0) / Math.log(f1 / f0) * W, Y = db => (d0 - clamp(db, d1, d0)) / (d0 - d1) * H;
+  g.clearRect(0, 0, W, H);
+  g.font = '9px "Noto Sans Mono", ui-monospace, monospace'; g.textBaseline = 'top';
+  // played note range
+  const hz = state.snd?.notes.map(n => midiToHz(n.midi)) || [];
+  if (hz.length) { g.fillStyle = 'rgba(191,227,255,0.08)'; const a = X(Math.min(...hz)), b = X(Math.max(...hz)); g.fillRect(a, 0, Math.max(2, b - a), H); }
+  for (const f of [200, 500, 1000, 2000, 5000]) { g.fillStyle = '#262a40'; g.fillRect(X(f), 0, 1, H); g.fillStyle = '#6e6a8a'; g.fillText(f >= 1000 ? f / 1000 + 'k' : f, X(f) + 2, H - 11); }
+  for (let db = 10; db >= -40; db -= 10) { g.fillStyle = db === 0 ? '#33385a' : '#1b1e33'; g.fillRect(0, Y(db), W, 1); g.fillStyle = '#6e6a8a'; g.fillText(db + ' dB', 2, Y(db) + 1); }
+  const curve = (ch, color, w, dash) => {
+    g.strokeStyle = color; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath();
+    for (let x = 0; x <= W; x += 2) { const f = f0 * Math.pow(f1 / f0, x / W), y = Y(chainDb(ch, f)); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke(); g.setLineDash([]);
+  };
+  const total = hwChain();
+  if (!total) { g.fillStyle = '#8d8aa6'; g.fillText('Ideal speaker — flat, no simulation', 8, 8); return; }
+  const encl = enclosureStages(O);
+  if (encl.length) {
+    curve(hwChain(O, { noEncl: true }), 'rgba(191,227,255,0.6)', 1.2, [3, 3]);
+    curve({ tr: null, stages: encl, vgain: 1 }, 'rgba(244,184,81,0.45)', 1.2, [2, 3]);
+  }
+  curve(total, '#f4b851', 1.8);
+  if (O.profile === 'custom' && O.measFit) {
+    g.fillStyle = '#bfe3ff';
+    for (const p of O.measFit.points) g.fillRect(X(p.hz) - 1.5, Y(p.rel) - 1.5, 3, 3);
+  }
+  g.fillStyle = '#8d8aa6';
+  g.fillText(encl.length ? 'total ━  buzzer ┄  enclosure ┄' : (O.profile === 'custom' ? 'measured fit ━  readings •' : 'response ━'), 8, 6);
+}
+
+/* ---------------- audio playback ---------------- */
+let actx;
+// Phones: iOS mutes Web Audio while the ring/silent switch is on, unless the page asks for "playback" audio (iOS 17+).
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+function ac() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended' || actx.state === 'interrupted') actx.resume();
+  return actx;
+}
+// Mobile browsers only start audio inside a tap: unlock it on the first touch/click/key anywhere,
+// so the first Play (and audition) is audible. Older iOS also needs a silent <audio> loop to leave "ambient" mode.
+let silentEl = null;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+function unlockAudio() {
+  const c = ac();
+  const b = c.createBuffer(1, 1, c.sampleRate), s = c.createBufferSource();
+  s.buffer = b; s.connect(c.destination); s.start(0);
+  if (!navigator.audioSession && !silentEl && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) {
+    try { silentEl = new Audio(SILENT_WAV); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.play().catch(() => { silentEl = null; }); } catch (e) {}
+  }
+  if (c.state === 'running') UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlockAudio, true));
+}
+const UNLOCK_EVENTS = ['touchend', 'pointerup', 'click', 'keydown'];
+UNLOCK_EVENTS.forEach(ev => document.addEventListener(ev, unlockAudio, true));
+// Coming back to the tab on a phone can leave the context suspended
+document.addEventListener('visibilitychange', () => { if (!document.hidden && actx && actx.state !== 'running') actx.resume(); });
+// Every source gets its own gain node so we can crossfade when a new render replaces it mid-playback.
+const XFADE = 0.012;
+function playBuffer(f32, offset = 0, fadeIn = false) {
+  const c = ac(), b = c.createBuffer(1, f32.length, SR);
+  b.copyToChannel(f32, 0);
+  const src = c.createBufferSource(), gain = c.createGain();
+  src.buffer = b; src.connect(gain); gain.connect(c.destination);
+  if (fadeIn) { gain.gain.setValueAtTime(0, c.currentTime); gain.gain.linearRampToValueAtTime(1, c.currentTime + XFADE); }
+  src.start(0, offset);
+  return { src, gain };
+}
+function fadeOut(p) {
+  const c = ac(), t = c.currentTime;
+  p.gain.gain.cancelScheduledValues(t);
+  p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+  p.gain.gain.linearRampToValueAtTime(0, t + XFADE);
+  try { p.src.stop(t + XFADE + 0.005); } catch { /* already stopped */ }
+}
+const renderFor = mode => mode === 'rtttl' ? state.rtttlRender : state.render;
+// swap = replace the current source at the same position (live edits, engine switch) with a short crossfade
+function play(offset = 0, swap = false) {
+  if (renderTimer) rerender(false);   // flush a pending edit so we never play a stale buffer
+  const prev = state.play;
+  if (swap && prev) { state.play = null; fadeOut(prev); clearTimeout(state.loopTimer); state.loopTimer = null; }
+  else stop();
+  const mode = state.mode, r = renderFor(mode);
+  if (!r) return;
+  if (offset >= r.buf.length / SR) return passEnded();
+  const node = playBuffer(r.buf, offset, swap && !!prev);
+  const src = node.src;
+  state.play = { src, gain: node.gain, mode, t0: ac().currentTime - offset, r };
+  src.onended = () => { if (state.play && state.play.src === src) { state.play = null; passEnded(); } };
+  updateTransport();
+  if (!animating) { animating = true; requestAnimationFrame(animate); }
+}
+const hotSwap = () => { if (state.play) play(ac().currentTime - state.play.t0, true); };
+function passEnded() {
+  if (state.loop) state.loopTimer = setTimeout(() => { state.loopTimer = null; play(); }, Math.max(150, state.snd.pattern.gapMs));
+  updateTransport();
+}
+function stop() {
+  clearTimeout(state.loopTimer); state.loopTimer = null;
+  if (state.play) { const p = state.play; state.play = null; fadeOut(p); }
+  updateTransport();
+}
+// "active" includes the silent gap between loop passes, so the button keeps saying Stop
+const isActive = () => !!state.play || !!state.loopTimer;
+function togglePlay() { isActive() ? stop() : play(); }
+// Switch engine; while playing, jump to the same position in the other render for an instant A/B.
+function setMode(mode) {
+  state.mode = mode; lsSet('buzzerLab.mode', mode);
+  document.querySelectorAll('#abSwitch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
+  $('#abSwitch').dataset.mode = mode;
+  if (state.play && state.play.mode !== mode) hotSwap();
+  if (state.snd) { drawGrid(); drawDetail(); }
+}
+let auditionSrc = null;
+function audition(midi) {
+  const snd = state.snd;
+  const tmp = { ...snd, notes: [{ id: 'a', midi, start: 0, len: Math.max(state.newLen, 2) }], pattern: { repeat: 1, gapMs: 0 } };
+  const r = outputSim(assemble(synthEnhanced(tmp), tmp));
+  if (auditionSrc) fadeOut(auditionSrc);
+  auditionSrc = playBuffer(r.buf);
+}
+function updateTransport() {
+  const on = isActive();
+  const b = $('#btnPlay');
+  b.classList.toggle('playing', on);
+  b.textContent = on ? '■ Stop' : '▶ Play';
+}
+let animating = false;
+function animate() {
+  if (!state.play) { animating = false; state.playTick = null; state.playT = null; drawGrid(); drawWave(); return; }
+  const r = state.play.r, el = ac().currentTime - state.play.t0;
+  const k = Math.floor(el / r.stride), within = el - k * r.stride;
+  state.playTick = k < r.repeat && within <= r.iterS ? within / r.tickS : null;
+  state.playT = el;
+  if (state.playTick != null) {
+    const box = $('#roll'), x = state.playTick / state.snd.grid * roll.cellW + roll.keysW;
+    if (x > box.scrollLeft + box.clientWidth - 40 || x < box.scrollLeft + roll.keysW) box.scrollLeft = Math.max(0, x - roll.keysW - 40);
+  }
+  drawGrid(); drawWave();
+  requestAnimationFrame(animate);
+}
+
+/* ---------------- render pipeline ---------------- */
+let renderTimer = null;
+function scheduleRender() { if (!renderTimer) renderTimer = setTimeout(() => rerender(true), 30); }
+function rerender(live = true) {
+  clearTimeout(renderTimer); renderTimer = null;
+  const snd = state.snd;
+  state.rtttl = exportRtttl(snd);
+  state.render = outputSim(assemble(synthEnhanced(snd), snd));
+  let seq = [];
+  try { seq = parseRtttl(state.rtttl.text).seq; } catch (e) { console.warn(e); }
+  state.rtttlRender = outputSim(assemble(synthRtttl(seq, state.out.rtttlWave), snd));
+  const ta = $('#taRtttl');
+  if (document.activeElement !== ta) ta.value = state.rtttl.text;
+  renderMsgs(); renderCompat(); renderStats();
+  drawGrid(); drawWave(); drawDetail();
+  drawResp();
+  if (live) hotSwap();               // hear the change now, from the same position
+}
+
+/* ---------------- piano roll ---------------- */
+const roll = { keysW: 74, rowH: 14, cellW: 18, cols: 16 };
+const cvKeys = $('#cvKeys'), cvGrid = $('#cvGrid');
+const dpr = () => window.devicePixelRatio || 1;
+function sizeCanvas(cv, w, h) {
+  const d = dpr();
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+}
+function ctx2d(cv) { const g = cv.getContext('2d'); g.setTransform(dpr(), 0, 0, dpr(), 0, 0); return g; }
+
+function layoutRoll() {
+  const snd = state.snd;
+  roll.cols = snd.bars * BAR / snd.grid;
+  const avail = $('#roll').clientWidth - roll.keysW - 2;
+  roll.cellW = Math.max(snd.grid === 1 ? 10 : 14, Math.floor(avail / roll.cols * 10) / 10);
+  roll.cellW = Math.min(roll.cellW, Math.floor(30000 / dpr() / roll.cols * 10) / 10);   // browsers cap canvas width ~32k px
+  sizeCanvas(cvKeys, roll.keysW, ROWS * roll.rowH);
+  sizeCanvas(cvGrid, roll.cols * roll.cellW, ROWS * roll.rowH);
+  drawKeys(); drawGrid();
+}
+const piezoBand = m => { const hz = midiToHz(m), f = resFreq(); return !!f && hz > f / 1.42 && hz < f * 1.42; };
+
+function drawKeys() {
+  const g = ctx2d(cvKeys), W = roll.keysW, h = roll.rowH;
+  g.clearRect(0, 0, W, ROWS * h);
+  for (let r = 0; r < ROWS; r++) {
+    const m = MIDI_HI - r, y = r * h;
+    g.fillStyle = isBlack(m) ? '#161929' : '#cfcce0';
+    g.fillRect(0, y, W, h);
+    g.fillStyle = '#080912'; g.fillRect(0, y + h - 1, W, 1);
+    if (piezoBand(m)) { g.fillStyle = '#f4b851'; g.fillRect(W - 4, y, 4, h); }
+    if (m % 12 === 0) {
+      g.fillStyle = '#10121f'; g.font = '600 10px "Noto Sans Mono", ui-monospace, monospace'; g.textBaseline = 'middle';
+      g.fillText(noteLabel(m), 5, y + h / 2 + 0.5);
+      g.fillStyle = '#6e6a8a'; g.font = '8.5px "Noto Sans Mono", ui-monospace, monospace';
+      g.fillText(Math.round(midiToHz(m)) + 'Hz', 27, y + h / 2 + 0.5);
+    }
+  }
+  g.fillStyle = '#080912'; g.fillRect(W - 1, 0, 1, ROWS * h);
+}
+
+function drawGrid() {
+  if (!state.snd) return;
+  const snd = state.snd, g = ctx2d(cvGrid), cw = roll.cellW, h = roll.rowH;
+  const W = roll.cols * cw, H = ROWS * h;
+  const col = CATEGORIES[snd.category]?.color || '#9aa4b2';
+  for (let r = 0; r < ROWS; r++) {
+    const m = MIDI_HI - r;
+    g.fillStyle = isBlack(m) ? '#0b0d18' : '#10121f';
+    g.fillRect(0, r * h, W, h);
+    if (piezoBand(m)) { g.fillStyle = 'rgba(244,184,81,0.07)'; g.fillRect(0, r * h, W, h); }
+    g.fillStyle = m % 12 === 0 ? '#2e3350' : '#171a2b';
+    g.fillRect(0, r * h + h - 1, W, 1);
+  }
+  for (let c = 0; c <= roll.cols; c++) {
+    const t = c * snd.grid;
+    g.fillStyle = t % BAR === 0 ? '#4a5070' : t % TPB === 0 ? '#262a40' : '#181b2c';
+    g.fillRect(c * cw, 0, 1, H);
+  }
+  const loss = state.rtttl?.lossIds || new Set();
+  for (const n of snd.notes) {
+    const x = n.start / snd.grid * cw, w = n.len / snd.grid * cw, y = (MIDI_HI - n.midi) * h;
+    const selected = state.sel.has(n.id);
+    g.fillStyle = col;
+    roundRect(g, x + 1, y + 1, w - 2, h - 2, 3); g.fill();
+    if (selected) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + w - 5, y + 3, 2, h - 6);
+    if (loss.has(n.id)) { g.strokeStyle = '#fff'; g.setLineDash([3, 2]); g.lineWidth = 1.2; roundRect(g, x + 1.5, y + 1.5, w - 3, h - 3, 3); g.stroke(); g.setLineDash([]); }
+    if (w > 30) { g.fillStyle = 'rgba(0,0,0,0.7)'; g.font = '600 9px "Noto Sans Mono", ui-monospace, monospace'; g.textBaseline = 'middle'; g.fillText(noteLabel(n.midi), x + 4, y + h / 2 + 0.5); }
+  }
+  if (drag?.mode === 'rubber') {
+    const r = rubberRect();
+    g.fillStyle = 'rgba(191,227,255,0.08)'; g.fillRect(r.x, r.y, r.w, r.h);
+    g.strokeStyle = '#bfe3ff'; g.setLineDash([4, 3]); g.lineWidth = 1; g.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h); g.setLineDash([]);
+  }
+  if (state.playTick != null) {
+    const x = state.playTick / snd.grid * cw;
+    g.fillStyle = state.play?.mode === 'rtttl' ? '#bfe3ff' : '#f4b851'; g.fillRect(x, 0, 2, H);
+  }
+}
+function roundRect(g, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+let drag = null;
+function gridPos(e) {
+  const rc = cvGrid.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top;
+  const g = state.snd.grid;
+  return { x, y, tick: Math.floor(x / roll.cellW) * g, tickF: x / roll.cellW * g, midi: clamp(MIDI_HI - Math.floor(y / roll.rowH), MIDI_LO, MIDI_HI) };
+}
+function hitNote(p) {
+  const g = state.snd.grid;
+  for (let i = state.snd.notes.length - 1; i >= 0; i--) {
+    const n = state.snd.notes[i];
+    if (n.midi === p.midi && p.tickF >= n.start && p.tickF < n.start + n.len) {
+      const right = (n.start + n.len) / g * roll.cellW;
+      return { n, edge: right - p.x < 7 };
+    }
+  }
+  return null;
+}
+const totalTicks = () => state.snd.bars * BAR;
+const selNotes = () => state.snd.notes.filter(n => state.sel.has(n.id));
+function rubberRect() {
+  const d = drag;
+  return { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
+}
+function setTool(t) {
+  state.tool = t; lsSet('buzzerLab.tool', t);
+  $('#toolDraw').classList.toggle('on', t === 'draw');
+  $('#toolSelect').classList.toggle('on', t === 'select');
+  cvGrid.style.cursor = t === 'select' ? 'default' : 'crosshair';
+}
+function updateSelInfo() {
+  const n = state.sel.size;
+  $('#selInfo').textContent = n ? `${n} selected` : '';
+}
+function setSel(ids) { state.sel = new Set(ids); updateSelInfo(); drawGrid(); }
+// take the undo snapshot lazily, right before the first real change of a gesture
+const snapOnce = () => { if (drag && !drag.snapped) { snapshot(); drag.snapped = true; } };
+
+cvGrid.addEventListener('contextmenu', e => e.preventDefault());
+cvGrid.addEventListener('pointerdown', e => {
+  const p = gridPos(e), hit = hitNote(p), snd = state.snd;
+  if (e.button === 2) {
+    if (!hit) return;
+    snapshot();
+    if (state.sel.has(hit.n.id)) deleteSelection(); else removeNote(hit.n);
+    return;
+  }
+  cvGrid.setPointerCapture(e.pointerId);
+  const selectTool = state.tool === 'select';
+  if (hit) {
+    const n = hit.n;
+    if (selectTool) {
+      if (e.shiftKey) { const s2 = new Set(state.sel); s2.has(n.id) ? s2.delete(n.id) : s2.add(n.id); setSel(s2); }
+      else if (!state.sel.has(n.id)) setSel([n.id]);
+    }
+    const group = state.sel.has(n.id) ? selNotes() : [n];
+    const orig = new Map(group.map(x => [x.id, { start: x.start, midi: x.midi, len: x.len }]));
+    drag = hit.edge
+      ? { mode: 'resize', n, group, orig }
+      : { mode: 'move', n, group, orig, t0: p.tick, m0: p.midi, moved: false, x0: p.x, y0: p.y, clickDeletes: !selectTool && !state.sel.has(n.id) };
+  } else if (selectTool || e.shiftKey) {
+    drag = { mode: 'rubber', x0: p.x, y0: p.y, x1: p.x, y1: p.y, base: e.shiftKey ? new Set(state.sel) : new Set() };
+    if (!e.shiftKey) setSel([]);
+  } else {
+    if (state.sel.size) setSel([]);
+    const len = Math.min(state.newLen, totalTicks() - p.tick);
+    if (len <= 0) return;
+    snapshot();
+    const n = { id: nid(), midi: p.midi, start: p.tick, len };
+    snd.notes.push(n);
+    drag = { mode: 'create', n, snapped: true };
+    audition(p.midi);
+    changed();
+  }
+});
+cvGrid.addEventListener('pointermove', e => {
+  const p = gridPos(e);
+  if (!drag) {
+    const hit = hitNote(p);
+    cvGrid.style.cursor = hit && hit.edge ? 'ew-resize' : hit ? 'grab' : state.tool === 'select' ? 'default' : 'crosshair';
+    return;
+  }
+  const g = state.snd.grid, T = totalTicks();
+  if (drag.mode === 'rubber') {
+    drag.x1 = clamp(p.x, 0, cvGrid.clientWidth); drag.y1 = clamp(p.y, 0, cvGrid.clientHeight);
+    const r = rubberRect(), ids = new Set(drag.base);
+    for (const n of state.snd.notes) {
+      const nx = n.start / g * roll.cellW, nw = n.len / g * roll.cellW, ny = (MIDI_HI - n.midi) * roll.rowH;
+      if (nx < r.x + r.w && nx + nw > r.x && ny < r.y + r.h && ny + roll.rowH > r.y) ids.add(n.id);
+    }
+    setSel(ids);
+  } else if (drag.mode === 'create') {
+    const n = drag.n, endT = Math.ceil((p.tickF + 0.001) / g) * g;
+    const len = clamp(endT - n.start, g, T - n.start);
+    if (len !== n.len) { n.len = len; changed(); }
+  } else if (drag.mode === 'resize') {
+    const o = drag.orig.get(drag.n.id), endT = Math.ceil((p.tickF + 0.001) / g) * g;
+    const delta = endT - o.start - o.len;
+    let any = false;
+    for (const x of drag.group) {
+      const ox = drag.orig.get(x.id), len = clamp(ox.len + delta, g, T - ox.start);
+      if (len !== x.len) { snapOnce(); x.len = len; any = true; }
+    }
+    if (any) changed();
+  } else if (drag.mode === 'move') {
+    if (Math.abs(p.x - drag.x0) + Math.abs(p.y - drag.y0) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    const os = [...drag.orig.values()];
+    const minS = Math.min(...os.map(o => o.start)), maxE = Math.max(...os.map(o => o.start + o.len));
+    const minM = Math.min(...os.map(o => o.midi)), maxM = Math.max(...os.map(o => o.midi));
+    const dt = clamp(p.tick - drag.t0, -minS, T - maxE), dm = clamp(p.midi - drag.m0, MIDI_LO - minM, MIDI_HI - maxM);
+    const a = drag.orig.get(drag.n.id);
+    if (drag.n.start !== a.start + dt || drag.n.midi !== a.midi + dm) {
+      snapOnce();
+      if (drag.n.midi !== a.midi + dm) audition(a.midi + dm);
+      for (const x of drag.group) { const o = drag.orig.get(x.id); x.start = o.start + dt; x.midi = o.midi + dm; }
+      changed();
+    }
+  }
+});
+const endDrag = () => {
+  if (drag?.mode === 'move' && !drag.moved && drag.clickDeletes) { snapshot(); removeNote(drag.n); }
+  const wasRubber = drag?.mode === 'rubber';
+  drag = null;
+  if (wasRubber) drawGrid();
+};
+cvGrid.addEventListener('pointerup', endDrag);
+cvGrid.addEventListener('pointercancel', () => { drag = null; drawGrid(); });
+function removeNote(n) { state.snd.notes = state.snd.notes.filter(x => x !== n); state.sel.delete(n.id); updateSelInfo(); changed(); }
+function deleteSelection() {
+  if (!state.sel.size) return;
+  state.snd.notes = state.snd.notes.filter(n => !state.sel.has(n.id));
+  setSel([]); changed();
+}
+function copySelection() {
+  const ns = selNotes(); if (!ns.length) return false;
+  const s0 = Math.min(...ns.map(n => n.start)), e0 = Math.max(...ns.map(n => n.start + n.len));
+  state.clip = { notes: ns.map(n => ({ midi: n.midi, start: n.start - s0, len: n.len })), span: e0 - s0, at: e0 };
+  return true;
+}
+function paste() {
+  const c = state.clip; if (!c) return toast('Nothing copied');
+  const T = totalTicks();
+  if (c.at >= T) return toast('No room left — make the length longer');
+  snapshot();
+  const added = c.notes.filter(n => c.at + n.start < T).map(n => ({ id: nid(), midi: n.midi, start: c.at + n.start, len: Math.min(n.len, T - c.at - n.start) }));
+  state.snd.notes.push(...added);
+  c.at += c.span;                                   // repeated pastes continue the sequence
+  setSel(added.map(n => n.id)); changed();
+  if (added.length < c.notes.length) toast('Part of the paste fell beyond the length');
+}
+function nudgeSelection(dt, dm) {
+  const ns = selNotes(); if (!ns.length) return false;
+  const T = totalTicks();
+  const minS = Math.min(...ns.map(n => n.start)), maxE = Math.max(...ns.map(n => n.start + n.len));
+  const minM = Math.min(...ns.map(n => n.midi)), maxM = Math.max(...ns.map(n => n.midi));
+  dt = clamp(dt, -minS, T - maxE); dm = clamp(dm, MIDI_LO - minM, MIDI_HI - maxM);
+  if (!dt && !dm) return true;
+  snapshot(); ns.forEach(n => { n.start += dt; n.midi += dm; });
+  if (dm) audition(ns[0].midi);
+  changed(); return true;
+}
+cvKeys.addEventListener('pointerdown', e => {
+  const y = e.clientY - cvKeys.getBoundingClientRect().top;
+  audition(clamp(MIDI_HI - Math.floor(y / roll.rowH), MIDI_LO, MIDI_HI));
+});
+
+/* ---------------- waveform views ---------------- */
+const cvWave = $('#cvWave'), cvDetail = $('#cvDetail');
+function drawWave() {
+  const r = state.render; if (!r) return;
+  const W = cvWave.clientWidth, H = cvWave.clientHeight;
+  if (cvWave.width !== Math.round(W * dpr())) sizeCanvas(cvWave, W, H);
+  const g = ctx2d(cvWave), b = r.buf, col = CATEGORIES[state.snd.category]?.color || '#3ecf8e';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#262a40'; g.fillRect(0, H / 2, W, 1);
+  // iteration markers
+  g.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let k = 0; k < r.repeat; k++) {
+    const x0 = k * r.stride * SR / b.length * W, x1 = (k * r.stride + r.iterS) * SR / b.length * W;
+    g.fillRect(x0, 0, Math.max(1, x1 - x0), H);
+  }
+  g.fillStyle = col;
+  const spp = b.length / W;
+  for (let x = 0; x < W; x++) {
+    let mn = 0, mx = 0;
+    const i0 = Math.floor(x * spp), i1 = Math.min(b.length, Math.floor((x + 1) * spp) + 1);
+    for (let i = i0; i < i1; i++) { const v = b[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    const y0 = H / 2 - mx * (H / 2 - 4), y1 = H / 2 - mn * (H / 2 - 4);
+    g.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+  }
+  if (state.detailT != null) {
+    const x = state.detailT * SR / b.length * W;
+    g.strokeStyle = 'rgba(255,255,255,0.7)'; g.setLineDash([2, 3]);
+    g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); g.stroke(); g.setLineDash([]);
+  }
+  if (state.playT != null) {
+    const pr = state.play?.r || r;
+    const x = state.playT * SR / pr.buf.length * W;
+    g.fillStyle = '#fff'; g.fillRect(x, 0, 2, H);
+  }
+  g.fillStyle = '#8d8aa6'; g.font = '10px "Noto Sans Mono", ui-monospace, monospace'; g.textBaseline = 'top';
+  g.fillText((b.length / SR).toFixed(2) + ' s', W - 42, 4);
+}
+const DETAIL_MS = 12;
+function defaultDetailT() {
+  const snd = state.snd; if (!snd.notes.length) return 0;
+  const tickS = 60 / snd.bpm / TPB;
+  const n = [...snd.notes].sort((a, b) => a.start - b.start)[0];
+  return n.start * tickS + Math.min(0.04, n.len * tickS / 2);
+}
+function drawDetail() {
+  const W = cvDetail.clientWidth, H = cvDetail.clientHeight;
+  if (cvDetail.width !== Math.round(W * dpr())) sizeCanvas(cvDetail, W, H);
+  const g = ctx2d(cvDetail);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#262a40'; g.fillRect(0, H / 2, W, 1);
+  if (state.detailT == null) state.detailT = defaultDetailT();
+  const t0 = state.detailT, n = Math.round(DETAIL_MS / 1000 * SR), i0 = Math.round(t0 * SR);
+  const line = (buf, color, w) => {
+    if (!buf) return;
+    g.strokeStyle = color; g.lineWidth = w; g.beginPath();
+    for (let i = 0; i < n; i++) {
+      const v = buf[i0 + i] || 0, x = i / n * W, y = H / 2 - v * (H / 2 - 6);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  };
+  line(state.rtttlRender?.buf, 'rgba(191,227,255,0.5)', 1);
+  line(state.render?.buf, CATEGORIES[state.snd.category]?.color || '#3ecf8e', 1.6);
+  $('#detailLabel').textContent = `${DETAIL_MS} ms window @ ${t0.toFixed(3)} s`;
+}
+cvWave.addEventListener('pointerdown', e => {
+  const r = state.render; if (!r) return;
+  const x = e.clientX - cvWave.getBoundingClientRect().left;
+  state.detailT = Math.max(0, x / cvWave.clientWidth * r.buf.length / SR - DETAIL_MS / 2000);
+  drawWave(); drawDetail();
+});
+
+/* ---------------- messages / compat / stats ---------------- */
+function renderMsgs(extra) {
+  const el = $('#rtttlMsgs');
+  const ws = state.rtttl?.warnings || [];
+  el.innerHTML = (extra ? `<div class="msg ${extra.cls}">${extra.text}</div>` : '') +
+    (ws.length ? ws.map(w => `<div class="msg">⚠ ${w}</div>`).join('') : '<div class="msg ok">✓ Notes, rhythm and tempo export cleanly to RTTTL.</div>');
+}
+function usedEnhanced(snd) {
+  const S = snd.synth, f = [];
+  if (S.wave !== 'square' || S.duty !== 50) f.push(S.wave === 'square' ? `Pulse width ${S.duty}%`
+    : S.wave === 'sample' ? `Sampler${S.smpName ? ': ' + esc(S.smpName) : ''}` : ADV_WAVES.includes(S.wave) ? WAVE_LABEL[S.wave] : `Waveform: ${S.wave}`);
+  if (S.a > 1 || S.r > 1 || (S.s < 1 && S.d > 0)) f.push('Volume envelope');
+  if (S.sweep) f.push('Pitch sweep');
+  if (S.glide) f.push('Glide');
+  if (S.vibDepth && S.vibRate) f.push('Vibrato');
+  if (S.voices > 1) f.push(`${S.voices} voices`);
+  if (S.bits < 16) f.push(`${S.bits}-bit`);
+  if (S.rate < SR) f.push(`${Math.round(S.rate / 100) / 10} kHz rate`);
+  if (S.gain < 1) f.push(`Level ${Math.round(S.gain * 100)}%`);
+  return f;
+}
+// Firmware building blocks, starting from what the RTTTL player already does
+const COMPONENTS = {
+  rtttl:    { lvl: 0, name: 'RTTTL player', desc: 'notes, rests, tempo, repeats — exists today' },
+  bitbang:  { lvl: 0, name: 'Software pin toggling over the bus', desc: 'timer + expander writes per half-period (replaces LEDC)' },
+  events:   { lvl: 1, name: 'Event-list format', desc: 'replace the RTTTL string with per-note frequency, duration, duty, fades and sweep (exported JSON is a starting point)' },
+  duty:     { lvl: 1, name: 'Per-note duty (LEDC duty)', desc: 'pulse width and level per note' },
+  fade:     { lvl: 1, name: 'Hardware duty fades', desc: 'LEDC fade (ledc_set_fade_with_time) for attack / decay / release and pulse-width sweeps — no CPU' },
+  freqstep: { lvl: 1, name: 'Frequency stepping', desc: 'update the LEDC frequency every 1–2 ms (esp_timer / task) for sweeps, glides, vibrato' },
+  synth:    { lvl: 2, name: 'Software synth engine', desc: 'FreeRTOS task rendering 16–22 kHz audio: wavetables, FM, envelopes, mixing voices' },
+  pwmdac:   { lvl: 2, name: 'PWM-as-DAC output', desc: 'LEDC carrier ≥ 80 kHz updated per sample, or I²S-PDM / sigma-delta with DMA; silence = 0% duty; check EMC' },
+  i2sdac:   { lvl: 2, name: 'I²S → internal DAC (DMA)', desc: 'dac_continuous / I²S-DAC driver feeding the amplifier; 8-bit' },
+  samples:  { lvl: 2, name: 'Sample storage + playback', desc: 'PCM in flash, pitched playback with trim / loop' },
+};
+const LEVELS = [
+  { name: 'RTTTL player', sub: 'today' },
+  { name: 'Extended tone player', sub: 'LEDC square + duty fades + frequency steps' },
+  { name: 'Audio engine', sub: 'software synth + audio output' },
+];
+function soundFeatures(snd) {
+  const S = snd.synth, f = [];
+  const tone = (label, comps) => f.push({ label, tier: 'tone', comps: ['events', ...comps] });
+  const audio = (label, extra = []) => f.push({ label, tier: 'audio', comps: ['synth', 'OUT', ...extra] });
+  if (S.wave === 'square' && S.duty !== 50) tone(`Pulse width ${S.duty}%`, ['duty']);
+  if (S.wave === 'pwm') tone('Pulse-width sweep', ['fade']);
+  if (S.a > 1 || S.r > 1 || (S.s < 1 && S.d > 0)) tone('Volume envelope', ['fade']);
+  if (S.sweep) tone('Pitch sweep', ['freqstep']);
+  if (S.glide) tone('Glide', ['freqstep']);
+  if (S.vibDepth && S.vibRate) tone('Vibrato', ['freqstep']);
+  if (S.gain < 1) tone(`Level ${Math.round(S.gain * 100)}%`, ['duty']);
+  if (S.wave === 'sample') audio(`Sampler${S.smpName ? ': ' + esc(S.smpName) : ''}`, ['samples']);
+  else if (!['square', 'pwm'].includes(S.wave)) audio(WAVE_LABEL[S.wave]);
+  if (S.voices > 1) audio(`${S.voices} voices`);
+  if (snd.notes.some(n => snd.notes.some(m => m !== n && m.start < n.start + n.len && n.start < m.start + m.len))) audio('Overlapping notes');
+  if (!['square', 'pwm'].includes(S.wave) && (S.bits < 16 || S.rate < SR)) audio(`${S.bits}-bit / ${(S.rate / 1000).toFixed(1)} kHz output`);
+  return f;
+}
+// What the current sound needs on the chosen connection: feasibility rows + firmware ladder
+function feasibility(snd) {
+  const O = state.out, conn = O.connection, S = snd.synth, feats = soundFeatures(snd), warn = [];
+  const out = conn === 'dac_amp' ? 'i2sdac' : 'pwmdac';
+  feats.forEach(x => { x.comps = x.comps.map(c => c === 'OUT' ? out : c); });
+  const tone = feats.filter(x => x.tier === 'tone'), audio = feats.filter(x => x.tier === 'audio');
+  // hardware warnings
+  const ch = hwChain();
+  if (ch) {
+    const top = chainPeak(ch);
+    const quiet = snd.notes.filter(n => chainMag(ch, midiToHz(n.midi)) < top / 4).length;   // > 12 dB below the loud zone
+    if (quiet) warn.push(`${quiet} note(s) ≥ 12 dB below the loud zone — very quiet`);
+  }
+  if (O.encl && O.enclType === 'sealed') {
+    const f = resFreq(O) || 2700;
+    warn.unshift(`Sealed housing: ≈ ${Math.round(wallInfo(O).tl(f))} dB wall loss at ${(f / 1000).toFixed(1)} kHz — add an opening or acoustic vent`);
+  }
+  const spl = splEstimate(state.render);
+  if (spl != null && ['critical', 'warning', 'tamper'].includes(snd.category) && spl < 76)
+    warn.push(`≈ ${Math.round(spl)} dB @ 10 cm (≈ ${Math.round(spl - 20)} dB @ 1 m) — may be missed in a noisy place`);
+  let rows;
+  if (conn === 'expander') {
+    rows = [{ t: 'Not possible', s: 'needs hardware PWM, which an expander output lacks', items: [...tone, ...audio].map(x => x.label), cls: 'w' }];
+    const high = snd.notes.filter(n => midiToHz(n.midi) > 2500).length;
+    if (high) warn.push(`${high} note(s) above 2.5 kHz — bus toggling may sound rough`);
+  } else {
+    rows = [
+      { t: 'Tone mode', s: 'LEDC square + duty fades — existing circuit, low effort', items: tone.map(x => x.label), cls: 't' },
+      { t: conn === 'dac_amp' ? 'Audio (DAC + amp)' : 'Audio mode', s: conn === 'dac_amp' ? 'clean two-way drive, classic ESP32 only' : 'PWM-as-DAC — more firmware, check EMC', items: audio.map(x => x.label), cls: conn === 'dac_amp' ? 't' : 'x' },
+    ];
+    if (conn === 'gpio_direct') warn.unshift('Pin overcurrent and no flyback diode — add a transistor + diode');
+    if (conn === 'dac_amp' && audio.length && S.bits > 8) warn.push('The DAC is 8-bit — set Resolution to 8 bit to hear it');
+  }
+  // firmware ladder: level 0 always, level 1 for tone features, level 2 for audio features
+  const need = conn === 'expander' ? 0 : audio.length ? 2 : tone.length ? 1 : 0;
+  const comps = {};
+  const add = (k, label) => { (comps[k] = comps[k] || []).push(label); };
+  add(conn === 'expander' ? 'bitbang' : 'rtttl', 'notes & rhythm');
+  if (conn !== 'expander') {
+    if (need === 1) tone.forEach(x => x.comps.forEach(c => add(c, x.label)));
+    if (need === 2) {
+      // with an audio engine, envelopes / sweeps / pulse width are rendered in software too
+      tone.forEach(x => add('synth', x.label));
+      audio.forEach(x => x.comps.forEach(c => add(c, x.label)));
+    }
+  }
+  const steps = LEVELS.map((L, i) => {
+    let status;
+    if (i === 0) status = conn === 'expander' ? 'needed' : 'done';
+    else if (conn === 'expander') status = (i === 1 ? tone.length : audio.length) ? 'impossible' : 'none';
+    else if (i <= need) status = 'needed';
+    else status = 'none';
+    if (i === 1 && need === 2) status = 'covered';
+    return { ...L, status, comps: Object.keys(comps).filter(k => COMPONENTS[k].lvl === i).map(k => ({ ...COMPONENTS[k], key: k, for: [...new Set(comps[k])] })) };
+  });
+  if (conn === 'expander' && (tone.length || audio.length)) steps[0].sub = 'only plain notes are reachable on this connection';
+  return { rows, warn, plain: !tone.length && !audio.length, need, steps, conn };
+}
+function renderCompat() {
+  if (isBuzzerProfile()) {
+    const F = feasibility(state.snd), C = CONNECTIONS[F.conn];
+    const row = r => r.items.length ? `<div class="tier"><span class="tiert">${r.t}</span><span class="muted">${r.s}</span>${r.items.map(x => `<span class="chip ${r.cls}">${x}</span>`).join('')}</div>` : '';
+    const badge = { done: ['ok', '✓ available today'], needed: ['need', 'needed'], covered: ['muted', 'covered by the audio engine'], none: ['muted', 'not needed for this sound'], impossible: ['bad', 'not possible on this connection'] };
+    const ladder = F.steps.map((st, i) => {
+      const [cls, txt] = badge[st.status];
+      return `<div class="step ${st.status}"><div class="stephead"><span class="stepn">${i}</span><b>${st.name}</b><span class="muted">${st.sub}</span><span class="badge ${cls}">${txt}</span></div>
+        ${st.status === 'needed' || st.status === 'done' ? st.comps.map(c => `<div class="comp"><span class="compn">${c.name}</span><span class="muted">${c.desc}</span>${c.for.length ? `<span class="compfor">for: ${c.for.join(', ')}</span>` : ''}</div>`).join('') : ''}
+      </div>`;
+    }).join('');
+    $('#compat').innerHTML = `<div class="tiers">
+      <div class="tierhead">Feasibility on the LS-MLT-8530 · ${C.label}</div>
+      ${F.plain ? `<div class="tier"><span class="chip">${F.conn === 'expander' ? 'Plain notes — possible, timing may jitter' : 'Plain buzzer — matches today\'s RTTTL firmware'}</span></div>` : ''}
+      ${F.rows.map(row).join('')}
+      ${row({ t: 'Hardware limits', s: 'not fixable in software', items: F.warn, cls: 'w' })}
+      <div class="tierhead">Software integration · starting from RTTTL</div>
+      <div class="ladder">${ladder}</div>
+    </div>`;
+    return;
+  }
+  const f = usedEnhanced(state.snd);
+  $('#compat').innerHTML = f.length
+    ? `<span class="muted">Needs the enhanced engine (lost in RTTTL):</span>` + f.map(x => `<span class="chip x">${x}</span>`).join('')
+    : `<span class="chip">Sound design is plain buzzer — fully RTTTL-compatible</span>`;
+}
+function renderStats() {
+  const r = state.render, snd = state.snd;
+  const hz = snd.notes.map(n => midiToHz(n.midi));
+  const db = r.rms > 0 ? (20 * Math.log10(r.rms)).toFixed(1) : '−∞';
+  $('#stats').innerHTML = [
+    ['Length', (r.buf.length / SR).toFixed(2) + ' s'],
+    ['Pattern', Math.round(r.iterS * 1000) + ' ms × ' + r.repeat],
+    ['Notes', snd.notes.length],
+    ['Range', hz.length ? `${Math.round(Math.min(...hz))}–${Math.round(Math.max(...hz))} Hz` : '—'],
+    ['RMS', db + ' dBFS'],
+    ...(() => {
+      const e = splEstimate(state.render), q = splEstimate(state.rtttlRender);
+      if (e == null) return [];
+      return [['Est. loudness', `${Math.round(e)} dB @10 cm · ${Math.round(e - 20)} dB @1 m${q != null ? ` (RTTTL ${Math.round(q)})` : ''}`]];
+    })(),
+  ].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+}
+
+/* ---------------- synth panel ---------------- */
+const SECTIONS = [
+  { obj: 'app', title: 'Mode', sub: 'Advanced adds drawn waveforms, FM, pulse-width sweep and a sampler.', items: [
+    { type: 'seg', key: 'advanced', bool: true, opts: [[false, 'Basic'], [true, 'Advanced']] },
+  ] },
+  { obj: 'synth', title: 'Waveform', sub: 'Timbre: square is the harshest; sine/triangle are smoother.', items: [
+    { type: 'seg', key: 'wave', opts: [['square', 'Square'], ['triangle', 'Triangle'], ['sine', 'Sine'], ['saw', 'Saw'], ['harmonic', 'Harmonics'], ['noise', 'Noise'],
+      ['draw', 'Drawn', true], ['fm', 'FM', true], ['pwm', 'PW sweep', true], ['sample', 'Sampler', true]] },
+    { type: 'range', key: 'duty', label: 'Pulse width', min: 5, max: 95, step: 1, unit: '%', show: S => S.wave === 'square' },
+    { type: 'harm', show: S => S.wave === 'harmonic' },
+  ] },
+  { obj: 'synth', title: 'Drawn waveform', adv: true, sub: 'Draw one cycle with the mouse. Stored as a 64-point table.', show: S => S.wave === 'draw', items: [
+    { type: 'draw' },
+  ] },
+  { obj: 'synth', title: 'FM synthesis', adv: true, sub: 'A modulator bends the carrier: bells, chimes, metallic pings.', show: S => S.wave === 'fm', items: [
+    { type: 'range', key: 'fmRatio', label: 'Modulator ratio', min: 0.25, max: 12, step: 0.05, fmt: v => '×' + (+v).toFixed(2) },
+    { type: 'range', key: 'fmIndex', label: 'Depth (index)', min: 0, max: 12, step: 0.1, fmt: v => (+v).toFixed(1) },
+    { type: 'range', key: 'fmEnv', label: 'Brightness follows envelope', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%' },
+    { type: 'note', text: 'Integer ratios (1, 2, 3) sound harmonic; 1.4, 3.5 or 7.1 sound bell-like. With decay + "follows envelope" the tone mellows as it fades.' },
+  ] },
+  { obj: 'synth', title: 'Pulse-width sweep', adv: true, sub: 'The square\'s pulse width moves during each note.', show: S => S.wave === 'pwm', items: [
+    { type: 'range', key: 'pwmFrom', label: 'Start width', min: 2, max: 98, step: 1, unit: '%' },
+    { type: 'range', key: 'pwmTo', label: 'End width', min: 2, max: 98, step: 1, unit: '%' },
+    { type: 'range', key: 'pwmMs', label: 'Sweep time', min: 10, max: 2000, step: 10, unit: ' ms' },
+  ] },
+  { obj: 'synth', title: 'Sampler', adv: true, sub: 'Load a sound file; each note plays it pitched to that note.', show: S => S.wave === 'sample', items: [
+    { type: 'sample' },
+    { type: 'range', key: 'smpRoot', label: 'Recorded at (root note)', min: 24, max: 120, step: 1, fmt: v => noteLabel(v), show: S => !!S.smpId },
+    { type: 'range', key: 'smpFine', label: 'Fine tune', min: -50, max: 50, step: 1, fmt: v => `${centsLabel(v)} · ${rootHz(state.snd.synth).toFixed(1)} Hz`, show: S => !!S.smpId },
+    { type: 'button', label: '▶ Check root by ear (sample → tone → both)', show: S => !!S.smpId, run: () => playRootCheck() },
+    { type: 'range', key: 'smpStart', label: 'Trim start', min: 0, max: 0.99, step: 0.001, fmt: v => Math.round(v * 1000) / 10 + '%', show: S => !!S.smpId },
+    { type: 'range', key: 'smpEnd', label: 'Trim end', min: 0.01, max: 1, step: 0.001, fmt: v => Math.round(v * 1000) / 10 + '%', show: S => !!S.smpId },
+    { type: 'toggle', key: 'smpLoop', label: 'Loop the trimmed region while the note is held', show: S => !!S.smpId },
+    { type: 'button', label: 'Detect root in trimmed region', show: S => !!S.smpId, run: () => {
+      const S = state.snd.synth, smp = state.samples[S.smpId]; if (!smp) return;
+      snapshot();
+      const ok = applyDetection(S, detectRoot(smp.data, smp.sr, S.smpStart, S.smpEnd));
+      changed('synth');
+      toast(ok ? `Detected ${state.smpDetect[S.smpId].hz.toFixed(1)} Hz → ${noteLabel(S.smpRoot)} ${centsLabel(S.smpFine)}` : 'No clear pitch — set the root by ear');
+    } },
+    { type: 'button', label: 'Use one cycle as a drawn waveform', show: S => !!S.smpId, run: () => cycleToDrawn() },
+  ] },
+  { obj: 'synth', title: 'Envelope (ADSR)', sub: 'How each note starts, develops and ends.', items: [
+    { type: 'adsr' },
+    { type: 'range', key: 'a', label: 'Attack', min: 0, max: 300, step: 1, unit: ' ms' },
+    { type: 'range', key: 'd', label: 'Decay', min: 0, max: 1000, step: 5, unit: ' ms' },
+    { type: 'range', key: 's', label: 'Sustain', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%' },
+    { type: 'range', key: 'r', label: 'Release', min: 0, max: 1500, step: 5, unit: ' ms' },
+  ] },
+  { obj: 'synth', title: 'Pitch modulation', sub: 'Chirps, sweeps and transitions.', items: [
+    { type: 'range', key: 'sweep', label: 'Sweep from', min: -24, max: 24, step: 1, fmt: v => (v > 0 ? '+' : '') + v + ' st' },
+    { type: 'range', key: 'sweepMs', label: 'Sweep time', min: 5, max: 500, step: 5, unit: ' ms', show: S => !!S.sweep },
+    { type: 'range', key: 'glide', label: 'Glide between notes', min: 0, max: 300, step: 1, unit: ' ms' },
+    { type: 'range', key: 'vibRate', label: 'Vibrato rate', min: 0, max: 40, step: 0.5, unit: ' Hz' },
+    { type: 'range', key: 'vibDepth', label: 'Vibrato depth', min: 0, max: 200, step: 5, unit: ' ct' },
+  ] },
+  { obj: 'synth', title: 'Voices', sub: 'Stacked tones for fuller chimes and signatures.', items: [
+    { type: 'seg', key: 'voices', num: true, opts: [[1, '1 voice'], [2, '2 voices'], [3, '3 voices']] },
+    { type: 'range', key: 'int2', label: 'Voice 2 interval', min: -24, max: 24, step: 1, fmt: v => (v > 0 ? '+' : '') + v + ' st', show: S => S.voices >= 2 },
+    { type: 'range', key: 'int3', label: 'Voice 3 interval', min: -24, max: 24, step: 1, fmt: v => (v > 0 ? '+' : '') + v + ' st', show: S => S.voices >= 3 },
+    { type: 'range', key: 'detune', label: 'Detune', min: 0, max: 50, step: 1, unit: ' ct', show: S => S.voices >= 2 },
+    { type: 'range', key: 'voiceMix', label: 'Extra voice level', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%', show: S => S.voices >= 2 },
+  ] },
+  { obj: 'synth', title: 'Resolution (DAC / PWM)', sub: 'Simulate the hardware output: bit depth and sample rate.', items: [
+    { type: 'range', key: 'bits', label: 'Bit depth', min: 1, max: 16, step: 1, fmt: v => v === 16 ? '16 bit (clean)' : v + ' bit' },
+    { type: 'select', key: 'rate', num: true, label: 'Sample rate', opts: [[44100, '44.1 kHz (clean)'], [22050, '22 kHz'], [16000, '16 kHz'], [11025, '11 kHz'], [8000, '8 kHz'], [4000, '4 kHz']] },
+    { type: 'range', key: 'gain', label: 'Level (drive)', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%' + (v >= 1 ? ' (full)' : '') },
+    { type: 'button', label: 'Reset to plain RTTTL buzzer sound', run: () => { snapshot(); state.snd.synth = defaultSynth(); changed('synth'); } },
+  ] },
+  { obj: 'out', title: 'Hardware', sub: 'Which transducer to simulate. Applied to both players.', items: [
+    { type: 'seg', key: 'profile', opts: [['mlt8530', 'LS-MLT-8530'], ['custom', 'Measured'], ['piezo', 'Generic piezo'], ['none', 'Ideal speaker']] },
+    { type: 'note', show: O => O.profile === 'mlt8530', text: 'Electromagnetic, externally driven. 16 Ω coil, up to ~95 mA. Resonance 2.7 kHz, 80 dB @ 10 cm with a 50% square at 5 V. Loud zone ≈ 2–4 kHz.' },
+    { type: 'note', show: O => O.profile === 'custom', text: O => O.measFit ? `Measured: ${O.measFit.n} readings, loudest ${Math.round(O.measFit.peakHz)} Hz at ${O.measFit.peakDb} dB (${O.measDist} cm), fit ±${O.measFit.rmsErr.toFixed(1)} dB.` : 'No measurement yet — use the Measurement section below.' },
+    { type: 'select', key: 'connection', label: 'How the ESP32 drives it', show: O => isBuzzerProfile(O), opts: Object.entries(CONNECTIONS).map(([k, c]) => [k, c.label]) },
+    { type: 'note', show: O => isBuzzerProfile(O), text: O => CONNECTIONS[O.connection].note },
+    { type: 'seg', key: 'supplyV', num: true, label: 'Buzzer supply voltage', show: O => O.profile === 'mlt8530', opts: [[3.3, '3.3 V'], [3.6, '3.6 V (rated)'], [5, '5 V (datasheet SPL)']] },
+    { type: 'range', key: 'piezoFreq', label: 'Resonance', min: 1500, max: 5000, step: 50, unit: ' Hz', show: O => O.profile === 'piezo' },
+    { type: 'range', key: 'piezoQ', label: 'Sharpness (Q)', min: 0.5, max: 8, step: 0.1, show: O => O.profile === 'piezo' },
+    { type: 'range', key: 'piezoMix', label: 'Amount', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%', show: O => O.profile === 'piezo' },
+    { type: 'resp', show: O => O.profile !== 'none' },
+    { type: 'seg', key: 'rtttlWave', label: 'RTTTL player waveform', opts: [['square', 'Square (real buzzer)'], ['triangle', 'Triangle (rtttl-play web)']] },
+  ] },
+  { obj: 'out', title: 'Enclosure', sub: 'How the housing shapes the sound: a chamber with holes (Helmholtz resonator — louder near its resonance, softer above it) or a sealed wall the sound has to pass through.', show: O => O.profile !== 'none', items: [
+    { type: 'toggle', key: 'encl', label: 'Simulate the enclosure' },
+    { type: 'seg', key: 'enclType', show: O => O.encl, opts: [['holes', 'Holes + chamber'], ['sealed', 'No holes (sealed)']] },
+    { type: 'note', show: O => O.encl && O.enclType === 'holes', text: O => { const e = enclosureInfo(O), t = resFreq(O); return `Chamber resonance <b>${(e.f / 1000).toFixed(2)} kHz</b>${e.fc ? ` · channel peak <b>${(e.fc / 1000).toFixed(2)} kHz</b>` : ''}${t ? ` · buzzer peak ${(t / 1000).toFixed(2)} kHz` : ''}`; } },
+    { type: 'note', show: O => O.encl && O.enclType === 'sealed', text: O => { const w = wallInfo(O), t = resFreq(O) || 2700;
+      return `Wall ${w.m.toFixed(1)} kg/m² → transmission loss <b>≈ ${Math.round(w.tl(t))} dB at ${(t / 1000).toFixed(1)} kHz</b>, ≈ ${Math.round(w.tl(1000))} dB at 1 kHz (mass law, rising 6 dB per octave).`; } },
+    { type: 'range', key: 'enclHoles', label: 'Number of holes', min: 1, max: 12, step: 1, show: O => O.encl && O.enclType === 'holes' },
+    { type: 'range', key: 'enclHoleD', label: 'Hole diameter', min: 0.5, max: 6, step: 0.1, fmt: v => (+v).toFixed(1) + ' mm', show: O => O.encl && O.enclType === 'holes' },
+    { type: 'range', key: 'enclWall', label: 'Wall thickness', min: 0.5, max: 5, step: 0.1, fmt: v => (+v).toFixed(1) + ' mm', show: O => O.encl },
+    { type: 'select', key: 'enclDensity', num: true, label: 'Wall material', show: O => O.encl && O.enclType === 'sealed',
+      opts: [[1.05, 'ABS (1.05 g/cm³)'], [1.2, 'PC / PC-ABS (1.2 g/cm³)'], [1.45, 'PC + glass fibre (1.45 g/cm³)'], [2.7, 'Aluminium (2.7 g/cm³)']] },
+    { type: 'range', key: 'enclVol', label: 'Chamber volume', min: 0.05, max: 5, step: 0.01, fmt: v => (+v).toFixed(2) + ' cm³', show: O => O.encl && O.enclType === 'holes' },
+    { type: 'range', key: 'enclQ', label: 'Sharpness (less damping →)', min: 0.7, max: 5, step: 0.1, fmt: v => 'Q ' + (+v).toFixed(1), show: O => O.encl && O.enclType === 'holes' },
+    { type: 'range', key: 'enclChan', label: 'Outlet channel length', min: 0, max: 60, step: 1, fmt: v => v ? v + ' mm' : 'none', show: O => O.encl && O.enclType === 'holes' },
+    { type: 'toggle', key: 'enclMembrane', label: `Holes covered by an acoustic membrane vent (${MEMBRANE_DB} dB)`, show: O => O.encl && O.enclType === 'holes' },
+    { type: 'note', show: O => O.encl && O.enclType === 'sealed', text: 'Assumes an airtight wall. Real housings leak through seams, gaskets and vents, which usually lets more sound out than the wall itself — so this is a worst case. High tones are blocked most; plan an opening or membrane vent for critical alerts.' },
+    { type: 'button', label: 'Tune chamber volume to the buzzer peak', show: O => O.encl && O.enclType === 'holes', run: () => {
+      const O = state.out, e = enclosureInfo(O), f = resFreq(O) || 2700, k = 2 * Math.PI * f / 343000;
+      const v = e.A / (e.Leff * k * k) / 1000, vc = clamp(Math.round(v * 100) / 100, 0.05, 5);
+      O.enclVol = vc; changed('out');
+      toast(v < 0.05 || v > 5 ? `Needs ${v.toFixed(3)} cm³ — change the hole size instead` : `Chamber set to ${vc.toFixed(2)} cm³ for ${(f / 1000).toFixed(2)} kHz`);
+    } },
+    { type: 'note', show: O => O.encl && O.enclType === 'holes', text: 'Seal the buzzer to the opening with a gasket. For IP-rated housings an acoustic membrane vent (ePTFE) passes sound with a few dB loss. Keep the chamber broad (Q ≈ 1.5–2.5): buzzer resonance varies ±300 Hz between parts.' },
+  ] },
+  { obj: 'out', title: 'Measurement', sub: 'Measure the real charger and simulate that instead of the datasheet.', items: [
+    { type: 'note', text: '1. Load the sweep and play its RTTTL on the charger (works with today\'s firmware). 2. Read the level of each note at a fixed distance (phone SPL app or measurement mic). 3. Type the readings and build the profile. Measuring inside the housing already includes it — then switch the enclosure simulation off.' },
+    { type: 'button', label: 'Load measurement sweep into the editor', run: () => loadSweepSound() },
+    { type: 'textarea', key: 'measText', label: 'Readings (note or Hz, dB)', rows: 7, placeholder: 'A6, 74\n2700, 80\n…' },
+    { type: 'range', key: 'measDist', label: 'Measured at', min: 5, max: 100, step: 5, unit: ' cm' },
+    { type: 'button', label: 'Build measured profile', run: () => buildMeasuredProfile() },
+  ] },
+];
+const target = obj => obj === 'out' ? state.out : obj === 'app' ? state.app : state.snd.synth;
+
+function buildSynthPanel() {
+  const root = $('#synth'); root.innerHTML = ''; state.ui = [];
+  for (const sec of SECTIONS) {
+    const box = document.createElement('section'); box.className = 'sec';
+    if (sec.adv) box.classList.add('adv');
+    box.innerHTML = `<h4>${sec.title}${sec.adv ? ' <span class="advtag">Advanced</span>' : ''}</h4>${sec.sub ? `<p class="sub">${sec.sub}</p>` : ''}`;
+    if (sec.show) state.ui.push({ update: () => { box.hidden = !sec.show(target(sec.obj)); } });
+    for (const it of sec.items) { const ui = makeItem(it, sec.obj); box.appendChild(ui.el); state.ui.push(ui); }
+    root.appendChild(box);
+  }
+}
+const fmtVal = (it, v) => it.fmt ? it.fmt(v) : v + (it.unit || '');
+function makeItem(it, obj) {
+  const el = document.createElement('div'); el.className = 'ctl ctl-' + it.type;
+  let upd = () => {};
+  const set = v => { snapshot(true); target(obj)[it.key] = v; changed(obj); };
+  if (it.type === 'range') {
+    el.innerHTML = `<label><span>${it.label}</span><output></output></label><input type="range" min="${it.min}" max="${it.max}" step="${it.step}">`;
+    const inp = $('input', el), out = $('output', el);
+    inp.addEventListener('input', () => set(+inp.value));
+    upd = () => { const v = target(obj)[it.key]; inp.value = v; out.textContent = fmtVal(it, v); };
+  } else if (it.type === 'seg') {
+    el.innerHTML = (it.label ? `<label><span>${it.label}</span></label>` : '') + `<div class="seg">${it.opts.map(([v, l, adv]) => `<button data-v="${v}"${adv ? ' data-adv="1"' : ''}>${l}</button>`).join('')}</div>`;
+    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => set(it.num ? +b.dataset.v : it.bool ? b.dataset.v === 'true' : b.dataset.v)));
+    upd = () => el.querySelectorAll('button').forEach(b => {
+      const on = String(target(obj)[it.key]) === b.dataset.v;
+      b.classList.toggle('on', on);
+      // advanced options appear only in Advanced mode (but a sound already using one keeps it visible)
+      b.hidden = !!b.dataset.adv && !state.app.advanced && !on;
+    });
+  } else if (it.type === 'select') {
+    el.innerHTML = `<label><span>${it.label}</span></label><select>${it.opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
+    const s = $('select', el);
+    s.addEventListener('change', () => set(it.num ? +s.value : s.value));
+    upd = () => { s.value = String(target(obj)[it.key]); };
+  } else if (it.type === 'toggle') {
+    el.innerHTML = `<label><input type="checkbox"> ${it.label}</label>`;
+    const c = $('input', el);
+    c.addEventListener('change', () => set(c.checked));
+    upd = () => { c.checked = !!target(obj)[it.key]; };
+  } else if (it.type === 'harm') {
+    el.innerHTML = `<label><span>Harmonic levels</span><span>1 = fundamental</span></label><div class="harm">${
+      Array.from({ length: 8 }, (_, i) => `<div><input type="range" min="0" max="1" step="0.01" data-i="${i}"><span>${i + 1}</span></div>`).join('')}</div>`;
+    el.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+      snapshot(true); state.snd.synth.harmonics[+inp.dataset.i] = +inp.value; changed('synth');
+    }));
+    upd = () => el.querySelectorAll('input').forEach(inp => { inp.value = state.snd.synth.harmonics[+inp.dataset.i]; });
+  } else if (it.type === 'adsr') {
+    el.innerHTML = '<canvas class="adsr"></canvas>';
+    upd = () => drawAdsr($('canvas', el));
+  } else if (it.type === 'button') {
+    el.innerHTML = `<button class="resetbtn">${it.label}</button>`;
+    $('button', el).addEventListener('click', it.run);
+  } else if (it.type === 'note') {
+    el.innerHTML = `<p class="sub"></p>`;
+    const pEl = $('p', el);
+    if (typeof it.text === 'function') upd = () => { pEl.innerHTML = it.text(target(obj)); };
+    else pEl.innerHTML = it.text;
+  } else if (it.type === 'textarea') {
+    el.innerHTML = `<label><span>${it.label}</span></label><textarea rows="${it.rows || 6}" spellcheck="false" placeholder="${it.placeholder || ''}"></textarea>`;
+    const ta = $('textarea', el);
+    ta.addEventListener('input', () => { target(obj)[it.key] = ta.value; if (obj === 'out') lsSet(LS_OUT, state.out); });
+    upd = () => { if (document.activeElement !== ta) ta.value = target(obj)[it.key] || ''; };
+  } else if (it.type === 'resp') {
+    el.innerHTML = '<canvas class="respcv"></canvas>';
+    respCanvas = $('canvas', el);
+    upd = () => drawResp(respCanvas);
+  } else if (it.type === 'draw') {
+    el.innerHTML = `<canvas class="drawcv" title="Click and drag to draw one cycle"></canvas>
+      <div class="seg mini">${[['sine', 'Sine'], ['tri', 'Triangle'], ['square', 'Square'], ['saw', 'Saw'], ['random', 'Random'], ['smooth', 'Smooth']].map(([v, l]) => `<button data-p="${v}">${l}</button>`).join('')}</div>`;
+    const cv = $('canvas', el);
+    let last = null;
+    const pt = e => {
+      const rc = cv.getBoundingClientRect();
+      return { i: clamp(Math.floor((e.clientX - rc.left) / rc.width * 64), 0, 63), v: clamp(1 - 2 * (e.clientY - rc.top) / rc.height, -1, 1) };
+    };
+    const paint = p => {
+      const D = state.snd.synth.drawn;
+      if (last && last.i !== p.i) {
+        const step = p.i > last.i ? 1 : -1;
+        for (let i = last.i; i !== p.i; i += step) D[i] = last.v + (p.v - last.v) * (i - last.i) / (p.i - last.i);
+      }
+      D[p.i] = p.v; last = p; drawDrawn(cv); changed('synth');
+    };
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); snapshot(); last = null; paint(pt(e)); });
+    cv.addEventListener('pointermove', e => { if (e.buttons) paint(pt(e)); });
+    cv.addEventListener('pointerup', () => { last = null; });
+    el.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { snapshot(); state.snd.synth.drawn = drawPreset(b.dataset.p, state.snd.synth.drawn); changed('synth'); }));
+    upd = () => drawDrawn(cv);
+  } else if (it.type === 'sample') {
+    el.innerHTML = `<label class="btn loadbtn">Load sound file…<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.aif,.aiff" hidden></label>
+      <div class="smpinfo"></div><canvas class="smpcv"></canvas><div class="smpflash"></div>`;
+    $('input', el).addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await loadSampleFile(f); });
+    upd = () => drawSampleUI(el);
+  }
+  return { el, update: () => { el.hidden = it.show ? !it.show(target(obj)) : false; if (!el.hidden) upd(); } };
+}
+function refreshSynthUI() { state.ui.forEach(u => u.update()); }
+
+/* ---------------- advanced: drawn waveform ---------------- */
+function drawPreset(kind, cur) {
+  const f = {
+    sine: i => Math.sin(2 * Math.PI * i / 64),
+    tri: i => 1 - 4 * Math.abs(((i / 64 + 0.25) % 1) - 0.5),
+    square: i => i < 32 ? 0.9 : -0.9,
+    saw: i => 1 - 2 * i / 63,
+    random: () => Math.random() * 2 - 1,
+  }[kind];
+  if (f) { let v = Array.from({ length: 64 }, (_, i) => f(i)); if (kind === 'random') for (let k = 0; k < 3; k++) v = smooth(v); return v.map(x => +x.toFixed(3)); }
+  return smooth(cur).map(x => +x.toFixed(3));
+}
+const smooth = v => v.map((x, i) => (v[(i + 63) % 64] + 2 * x + v[(i + 1) % 64]) / 4);
+function drawDrawn(cv) {
+  const W = cv.clientWidth || 280, H = cv.clientHeight || 96;
+  sizeCanvas(cv, W, H);
+  const g = ctx2d(cv), D = state.snd.synth.drawn, t = makeDrawTable(D);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#262a40'; g.fillRect(0, H / 2, W, 1);
+  for (let k = 1; k < 4; k++) g.fillRect(W * k / 4, 0, 1, H);
+  g.strokeStyle = '#f4b851'; g.lineWidth = 1.8; g.beginPath();
+  for (let x = 0; x <= W; x++) { const y = H / 2 - t[Math.floor(x / W * 2048)] * (H / 2 - 6); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  g.fillStyle = 'rgba(191,227,255,0.55)';
+  D.forEach((v, i) => g.fillRect((i + 0.5) / 64 * W - 1, H / 2 - v * (H / 2 - 6) - 1, 2, 2));
+}
+
+/* ---------------- advanced: sampler ---------------- */
+const hzToMidi = hz => 60 + 12 * Math.log2(hz / 261.63);
+const rootHz = S => midiToHz(S.smpRoot + (S.smpFine || 0) / 100);
+const centsLabel = c => (c > 0 ? '+' : c < 0 ? '−' : '±') + Math.abs(Math.round(c)) + ' ct';
+const MAX_SAMPLE_S = 6, SAMPLE_SR = 22050;
+function f32ToB64(f) {
+  const i16 = new Int16Array(f.length);
+  for (let i = 0; i < f.length; i++) i16[i] = clamp(Math.round(f[i] * 32767), -32768, 32767);
+  const u8 = new Uint8Array(i16.buffer); let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function b64ToF32(b) {
+  const bin = atob(b), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const i16 = new Int16Array(u8.buffer), f = new Float32Array(i16.length + 1);   // +1 guard for interpolation
+  for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 32768;
+  return f;
+}
+function registerSample(id, sr, data, b64) { state.samples[id] = { sr, data, b64: b64 || f32ToB64(data) }; }
+// pitch of one window by normalised autocorrelation (60 Hz – 4 kHz); first strong peak avoids octave-low errors
+function windowPitch(x, sr) {
+  const W = x.length;
+  const minL = Math.max(2, Math.floor(sr / 4000)), maxL = Math.min(Math.floor(sr / 60), W - 2);
+  let e0 = 0; for (let k = 0; k < W; k++) e0 += x[k] * x[k];
+  if (e0 < 1e-6 || maxL <= minL + 2) return null;
+  const c = new Float32Array(maxL + 2);
+  let top = 0;
+  for (let L = minL; L <= maxL + 1; L++) { let s = 0; for (let k = 0; k + L < W; k++) s += x[k] * x[k + L]; c[L] = s / e0; if (L <= maxL) top = Math.max(top, c[L]); }
+  const thr = top * 0.85;
+  for (let L = minL + 1; L < maxL; L++) {
+    if (c[L] >= thr && c[L] >= c[L - 1] && c[L] >= c[L + 1]) {
+      if (c[L] < 0.3) return null;
+      const den = c[L - 1] - 2 * c[L] + c[L + 1], sh = den ? (c[L - 1] - c[L + 1]) / (2 * den) : 0;
+      return sr / (L + sh);
+    }
+  }
+  return null;
+}
+// Analyse up to 16 windows inside the trimmed region and take the majority pitch.
+// conf = share of the loud windows that agree (within ±50 ct) with the median.
+function detectRoot(data, sr, from = 0, to = 1) {
+  const len = data.length - 1, A = Math.floor(from * len), B = Math.floor(to * len);
+  const W = Math.min(2048, B - A); if (W < 256) return null;
+  const hop = Math.max(W / 2, (B - A - W) / 15);
+  const wins = [];
+  for (let i = A; i + W <= B; i += hop) {
+    const x = data.subarray(Math.floor(i), Math.floor(i) + W);
+    let e = 0; for (let k = 0; k < W; k += 2) e += x[k] * x[k];
+    wins.push({ x, e });
+  }
+  const maxE = Math.max(...wins.map(w => w.e));
+  const loud = wins.filter(w => w.e >= maxE * 0.2);
+  const ms = loud.map(w => windowPitch(w.x, sr)).filter(Boolean).map(hzToMidi).sort((p, q) => p - q);
+  if (!ms.length) return { hz: null, conf: 0, agree: 0, total: loud.length };
+  const med = ms[Math.floor(ms.length / 2)];
+  const inl = ms.filter(m => Math.abs(m - med) < 0.5);
+  const m = inl.reduce((p, q) => p + q, 0) / inl.length;
+  return { hz: midiToHz(m), midi: m, conf: inl.length / loud.length, agree: inl.length, total: loud.length };
+}
+function applyDetection(S, det) {
+  state.smpDetect[S.smpId] = det;
+  if (!det || !det.hz) return false;
+  const root = clamp(Math.round(det.midi), 24, 120);
+  S.smpRoot = root; S.smpFine = clamp(Math.round((det.midi - root) * 100), -50, 50);
+  return true;
+}
+// Check by ear: sample at its root → reference sine at the root → both together
+function playRootCheck() {
+  const S = state.snd.synth, smp = state.samples[S.smpId]; if (!smp) return;
+  const seg = 1.0, gap = 0.15, hz = rootHz(S), len = smp.data.length - 1;
+  const A = Math.floor(S.smpStart * len), B = Math.floor(S.smpEnd * len);
+  const out = new Float32Array(Math.ceil((seg * 3 + gap * 2) * SR));
+  const smpAt = t => { const p = A + t * smp.sr; if (p >= B) return 0; const k = p | 0; return smp.data[k] + (smp.data[k + 1] - smp.data[k]) * (p - k); };
+  const fade = t => Math.min(1, t / 0.01, (seg - t) / 0.03);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SR, part = t < seg ? 0 : t < seg + gap ? -1 : t < 2 * seg + gap ? 1 : t < 2 * seg + 2 * gap ? -1 : 2;
+    if (part < 0) continue;
+    const lt = part === 0 ? t : part === 1 ? t - seg - gap : t - 2 * seg - 2 * gap;
+    if (lt > seg) continue;
+    const tone = 0.35 * Math.sin(2 * Math.PI * hz * lt) * fade(lt);
+    const sm = 0.8 * smpAt(lt) * fade(lt);
+    out[i] = part === 0 ? sm : part === 1 ? tone : 0.6 * sm + tone;
+  }
+  stop();
+  if (auditionSrc) fadeOut(auditionSrc);
+  auditionSrc = playBuffer(out);
+  toast(`Sample → ${noteLabel(S.smpRoot)} ${centsLabel(S.smpFine || 0)} tone → both`);
+}
+async function loadSampleFile(file) {
+  let buf;
+  try { buf = await ac().decodeAudioData(await file.arrayBuffer()); }
+  catch { return toast('Could not decode that file'); }
+  const sr = Math.min(SAMPLE_SR, buf.sampleRate), ratio = buf.sampleRate / sr;
+  const maxN = Math.floor(MAX_SAMPLE_S * sr), n = Math.min(maxN, Math.floor(buf.length / ratio));
+  const data = new Float32Array(n + 1);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const c = buf.getChannelData(ch);
+    for (let i = 0; i < n; i++) { const p = i * ratio, k = p | 0; data[i] += ((c[k] || 0) + ((c[k + 1] || 0) - (c[k] || 0)) * (p - k)) / buf.numberOfChannels; }
+  }
+  let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(data[i]));
+  if (peak > 0) for (let i = 0; i < n; i++) data[i] *= 0.95 / peak;
+  const id = 'smp' + Date.now().toString(36);
+  registerSample(id, sr, data);
+  snapshot();
+  const S = state.snd.synth;
+  Object.assign(S, { wave: 'sample', smpId: id, smpName: file.name, smpStart: 0, smpEnd: 1 });
+  const ok = applyDetection(S, detectRoot(data, sr));
+  if (!ok) S.smpFine = 0;
+  changed('synth');
+  toast(`Loaded ${file.name}${buf.length / buf.sampleRate > MAX_SAMPLE_S ? ` (first ${MAX_SAMPLE_S} s)` : ''}${ok ? ` · root ≈ ${noteLabel(S.smpRoot)} ${centsLabel(S.smpFine)}` : ' · no clear pitch, set the root by ear'}`);
+}
+function cycleToDrawn() {
+  const S = state.snd.synth, smp = state.samples[S.smpId]; if (!smp) return;
+  const P = smp.sr / rootHz(S), d = smp.data, len = d.length - 1;
+  let i0 = Math.floor(S.smpStart * len + 0.05 * smp.sr);           // skip the attack a little
+  i0 = Math.min(i0, Math.max(0, len - Math.ceil(P) - 2));
+  for (let k = 0; k < P && i0 + 1 < len; k++, i0++) if (d[i0] <= 0 && d[i0 + 1] > 0) break;   // rising zero crossing
+  const pts = Array.from({ length: 64 }, (_, j) => { const p = i0 + j / 64 * P, k = p | 0; return d[k] + ((d[k + 1] || 0) - d[k]) * (p - k); });
+  const m = pts.reduce((a, b) => a + b, 0) / 64, pk = Math.max(...pts.map(v => Math.abs(v - m))) || 1;
+  snapshot();
+  S.drawn = pts.map(v => +((v - m) / pk).toFixed(3)); S.wave = 'draw';
+  changed('synth'); toast('One cycle copied into the drawn waveform');
+}
+function sampleFlashText(S, smp) {
+  const secs = (S.smpEnd - S.smpStart) * (smp.data.length - 1) / smp.sr;
+  const rate = S.rate, bits = S.bits, bytes = secs * rate * Math.max(1, bits) / 8;
+  const kb = bytes / 1024;
+  return `≈ <b>${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB</b> flash for ${secs.toFixed(2)} s at ${(rate / 1000).toFixed(1)} kHz / ${bits}-bit <span class="muted">(from Resolution)</span>`;
+}
+function drawSampleUI(el) {
+  const S = state.snd.synth, smp = state.samples[S.smpId];
+  const info = $('.smpinfo', el), cv = $('.smpcv', el), fl = $('.smpflash', el);
+  if (!smp) {
+    info.innerHTML = S.smpId ? '<span class="msg err">Sample data missing — load the file again.</span>' : '<span class="muted">WAV, MP3, OGG or M4A. Mixed to mono, max ' + MAX_SAMPLE_S + ' s.</span>';
+    cv.hidden = true; fl.innerHTML = ''; return;
+  }
+  cv.hidden = false;
+  const det = state.smpDetect[S.smpId];
+  let detHtml = '';
+  if (det) {
+    const pc = Math.round(det.conf * 100), cls = det.hz ? (pc >= 75 ? 'ok' : pc >= 40 ? '' : 'err') : 'err';
+    detHtml = det.hz
+      ? `<div class="msg ${cls}">Detected ${det.hz.toFixed(1)} Hz · confidence ${pc}% (${det.agree}/${det.total} windows agree)${pc < 40 ? ' — check by ear' : ''}</div>`
+      : `<div class="msg err">No clear pitch in ${det.total} windows — set the root by ear</div>`;
+  }
+  info.innerHTML = `<b>${esc(S.smpName || 'sample')}</b> <span class="muted">${((smp.data.length - 1) / smp.sr).toFixed(2)} s · ${(smp.sr / 1000).toFixed(1)} kHz</span>${detHtml}`;
+  fl.innerHTML = sampleFlashText(S, smp);
+  const W = cv.clientWidth || 280, H = cv.clientHeight || 70;
+  sizeCanvas(cv, W, H);
+  const g = ctx2d(cv), d = smp.data, n = d.length - 1, spp = n / W;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#bfe3ff';
+  for (let x = 0; x < W; x++) {
+    let mn = 0, mx = 0; const a = Math.floor(x * spp), b = Math.min(n, Math.floor((x + 1) * spp) + 1);
+    for (let i = a; i < b; i++) { if (d[i] < mn) mn = d[i]; if (d[i] > mx) mx = d[i]; }
+    g.fillRect(x, H / 2 - mx * (H / 2 - 3), 1, Math.max(1, (mx - mn) * (H / 2 - 3)));
+  }
+  g.fillStyle = 'rgba(8,9,18,0.72)';
+  g.fillRect(0, 0, S.smpStart * W, H); g.fillRect(S.smpEnd * W, 0, W - S.smpEnd * W, H);
+  g.fillStyle = '#f4b851'; g.fillRect(S.smpStart * W, 0, 2, H); g.fillRect(S.smpEnd * W - 2, 0, 2, H);
+}
+function drawAdsr(cv) {
+  const W = cv.clientWidth || 280, H = cv.clientHeight || 64;
+  sizeCanvas(cv, W, H);
+  const g = ctx2d(cv), S = state.snd.synth;
+  const hold = 250, tot = S.a + S.d + hold + S.r || 1, sx = (W - 12) / tot, top = 8, bot = H - 6;
+  const yv = v => bot - v * (bot - top);
+  const pts = [[0, 0], [S.a, 1], [S.a + S.d, S.s], [S.a + S.d + hold, S.s], [tot, 0]];
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(244,184,81,0.14)'; g.strokeStyle = '#f4b851'; g.lineWidth = 1.6;
+  g.beginPath(); pts.forEach(([t, v], i) => { const x = 6 + t * sx, y = yv(v); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke(); g.lineTo(6 + tot * sx, bot); g.lineTo(6, bot); g.closePath(); g.fill();
+  g.fillStyle = '#8d8aa6'; g.font = '9px "Noto Sans Mono", ui-monospace, monospace';
+  [['A', S.a / 2], ['D', S.a + S.d / 2], ['S', S.a + S.d + hold / 2], ['R', S.a + S.d + hold + S.r / 2]]
+    .forEach(([l, t]) => g.fillText(l, 6 + t * sx - 3, H - 8));
+}
+
+/* ---------------- editing helpers ---------------- */
+function snapshot(coalesce) {
+  const now = Date.now();
+  if (coalesce && now - state.lastSnap < 700) { state.lastSnap = now; return; }
+  state.lastSnap = now;
+  state.undo.push(clone(state.snd));
+  if (state.undo.length > 100) state.undo.shift();
+}
+function undo() {
+  const prev = state.undo.pop(); if (!prev) return toast('Nothing to undo');
+  state.snd = prev; setSel([...state.sel].filter(id => prev.notes.some(n => n.id === id))); syncSoundUI(); changed('synth');
+}
+function changed(obj) {
+  if (obj === 'out') { lsSet(LS_OUT, state.out); drawKeys(); }
+  if (obj === 'app') { lsSet('buzzerLab.advanced', state.app.advanced); refreshSynthUI(); return; }
+  if (obj) refreshSynthUI();
+  scheduleRender();
+  drawGrid();
+  renderLib();
+}
+function transpose(semi) {
+  const ns = state.sel.size ? selNotes() : state.snd.notes;
+  if (!ns.length) return;
+  const lo = Math.min(...ns.map(n => n.midi)), hi = Math.max(...ns.map(n => n.midi));
+  if (lo + semi < MIDI_LO || hi + semi > MIDI_HI) return toast('Out of RTTTL range (C4–B7)');
+  snapshot(); ns.forEach(n => n.midi += semi); changed();
+  if (ns.length) audition(ns[0].midi);
+}
+
+/* ---------------- sound-level UI ---------------- */
+function syncSoundUI() {
+  const s = state.snd;
+  $('#inName').value = s.name;
+  $('#selCat').value = s.category;
+  $('#catDot').style.background = CATEGORIES[s.category].color;
+  $('#catHint').textContent = CATEGORIES[s.category].hint;
+  $('#inBpm').value = s.bpm;
+  $('#selGrid').value = s.grid;
+  $('#inBars').value = s.bars; updateBarsInfo();
+  $('#inRepeat').value = s.pattern.repeat;
+  $('#inGap').value = s.pattern.gapMs;
+  fillLenSelect();
+  refreshSynthUI();
+  layoutRoll();
+}
+function fillLenSelect() {
+  const opts = [[1, '1/32'], [2, '1/16'], [3, '1/16.'], [4, '1/8'], [6, '1/8.'], [8, '1/4'], [12, '1/4.'], [16, '1/2'], [32, '1/1']]
+    .filter(([t]) => t >= state.snd.grid && t % state.snd.grid === 0);
+  if (!opts.some(([t]) => t === state.newLen)) state.newLen = opts.find(([t]) => t >= 4)?.[0] || opts[0][0];
+  $('#selLen').innerHTML = opts.map(([t, l]) => `<option value="${t}">${l}</option>`).join('');
+  $('#selLen').value = state.newLen;
+}
+function normalizeSound(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.notes)) throw new Error('Not a sound file');
+  const s = makeSound({ ...o, id: o.id });
+  s.notes = s.notes.filter(n => Number.isFinite(n.midi) && Number.isFinite(n.start) && n.len > 0)
+    .map(n => ({ ...n, midi: clamp(Math.round(n.midi), MIDI_LO, MIDI_HI) }));
+  if (!Array.isArray(s.synth.harmonics) || s.synth.harmonics.length !== 8) s.synth.harmonics = defaultSynth().harmonics;
+  if (!Array.isArray(s.synth.drawn) || s.synth.drawn.length !== 64) s.synth.drawn = defaultSynth().drawn;
+  if (o.sampleData && typeof o.sampleData.b64 === 'string') s.sampleData = { sr: +o.sampleData.sr || SAMPLE_SR, b64: o.sampleData.b64 };
+  if (!CATEGORIES[s.category]) s.category = 'custom';
+  s.bars = clamp(Math.round(+s.bars) || 1, 1, MAX_BARS);
+  return s;
+}
+// attach the sample PCM (base64) so a saved / exported sound is self-contained
+function withSampleData(s) {
+  const smp = s.synth.smpId && state.samples[s.synth.smpId];
+  if (smp) s.sampleData = { sr: smp.sr, b64: smp.b64 }; else delete s.sampleData;
+  return s;
+}
+function loadSound(s, sourceId, mine) {
+  stop();
+  if (s.sampleData && s.synth.smpId && !state.samples[s.synth.smpId]) {
+    try { registerSample(s.synth.smpId, s.sampleData.sr, b64ToF32(s.sampleData.b64), s.sampleData.b64); } catch { toast('Sample data unreadable'); }
+  }
+  const { sampleData, ...rest } = s;
+  state.snd = clone(rest);
+  if (!state.snd.v2) { if (state.snd.synth.gain === 0.7) state.snd.synth.gain = 1; state.snd.v2 = true; }   // Level 70% used to be the default
+  if (ADV_WAVES.includes(state.snd.synth.wave) && !state.app.advanced) { state.app.advanced = true; lsSet('buzzerLab.advanced', true); }
+  state.snd.notes.forEach(n => { n.id = nid(); });
+  state.sourceId = sourceId; state.sourceMine = mine;
+  state.undo = []; state.detailT = null; state.sel = new Set(); state.clip = null; updateSelInfo();
+  syncSoundUI();
+  const top = state.snd.notes.length ? Math.max(...state.snd.notes.map(n => n.midi)) + 4 : 96;
+  $('#roll').scrollTop = clamp((MIDI_HI - top) * roll.rowH, 0, ROWS * roll.rowH);
+  rerender(); renderLib();
+}
+
+/* ---------------- library ---------------- */
+function renderLib() {
+  const L = $('#libList');
+  const item = (s, mine) => {
+    const c = CATEGORIES[s.category] || CATEGORIES.custom;
+    const active = state.sourceId === s.id && state.sourceMine === mine;
+    return `<div class="li ${active ? 'active' : ''}" data-id="${s.id}" data-mine="${mine ? 1 : 0}">
+      <span class="dot" style="background:${c.color}"></span>
+      <div class="grow"><div class="nm">${esc(active ? state.snd.name : s.name)}</div><div class="meta">${c.label} · ${s.notes.length} notes</div></div>
+      ${mine ? '<button class="del" title="Delete">×</button>' : ''}</div>`;
+  };
+  const order = Object.keys(CATEGORIES);
+  const presets = [...PRESETS].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
+  L.innerHTML = `<h5>My sounds</h5>${state.mine.length ? state.mine.map(s => item(s, true)).join('') : '<div class="empty">Save a sound to keep it here (stored in this browser).</div>'}
+    <h5>Alert presets</h5>${presets.map(s => item(s, false)).join('')}`;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('#libList').addEventListener('click', e => {
+  const li = e.target.closest('.li'); if (!li) return;
+  const mine = li.dataset.mine === '1', id = li.dataset.id;
+  if (e.target.closest('.del')) {
+    const s = state.mine.find(x => x.id === id);
+    if (!confirm(`Delete "${s.name}" from My sounds?`)) return;
+    state.mine = state.mine.filter(x => x.id !== id); lsSet(LS_SOUNDS, state.mine);
+    if (state.sourceMine && state.sourceId === id) state.sourceMine = false, state.sourceId = null;
+    renderLib(); return;
+  }
+  const s = (mine ? state.mine : PRESETS).find(x => x.id === id);
+  if (s) loadSound(s, id, mine);
+});
+function saveCurrent(asNew) {
+  const s = withSampleData(clone(state.snd));
+  if (!asNew && state.sourceMine) {
+    s.id = state.sourceId;
+    state.mine = state.mine.map(x => x.id === s.id ? s : x);
+  } else {
+    s.id = 'u' + Date.now().toString(36);
+    if (asNew) s.name = s.name + ' copy', state.snd.name = s.name, $('#inName').value = s.name;
+    state.mine.unshift(s);
+    state.sourceId = s.id; state.sourceMine = true;
+  }
+  if (!lsSet(LS_SOUNDS, state.mine)) { renderLib(); return toast('Browser storage is full (samples are large) — use Export JSON instead'); }
+  renderLib();
+  toast(asNew ? 'Duplicated to My sounds' : 'Saved to My sounds');
+}
+
+/* ---------------- files ---------------- */
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function wavBlob(f32) {
+  const n = f32.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = clamp(f32[i], -1, 1); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+const fileBase = () => (state.snd.name || 'sound').replace(/[^\w-]+/g, '_');
+
+/* ---------------- toast ---------------- */
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ---------------- wiring ---------------- */
+$('#selCat').innerHTML = Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
+$('#btnPlay').addEventListener('click', togglePlay);
+$('#abSwitch').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  setMode(b ? b.dataset.mode : state.mode === 'enh' ? 'rtttl' : 'enh');
+});
+setMode(state.mode);
+function setLoop(on) {
+  state.loop = on; lsSet('buzzerLab.loop', on);
+  const b = $('#btnLoop'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '⟲ Loop on' : '⟲ Loop';
+  if (!on) { clearTimeout(state.loopTimer); state.loopTimer = null; updateTransport(); }
+}
+$('#btnLoop').addEventListener('click', () => setLoop(!state.loop));
+setLoop(state.loop);
+$('#inName').addEventListener('input', e => { state.snd.name = e.target.value; changed(); });
+$('#selCat').addEventListener('change', e => { snapshot(); state.snd.category = e.target.value; syncSoundUI(); changed(); });
+$('#inBpm').addEventListener('change', e => { snapshot(); state.snd.bpm = clamp(+e.target.value || 125, 25, 900); e.target.value = state.snd.bpm; updateBarsInfo(); changed(); });
+$('#selGrid').addEventListener('change', e => {
+  snapshot(); const g = +e.target.value; state.snd.grid = g;
+  if (g === 2) state.snd.notes.forEach(n => { n.start = Math.round(n.start / 2) * 2; n.len = Math.max(2, Math.round(n.len / 2) * 2); });
+  fillLenSelect(); layoutRoll(); changed();
+});
+$('#selLen').addEventListener('change', e => { state.newLen = +e.target.value; });
+function updateBarsInfo() {
+  const s = state.snd; if (!s) return;
+  const secs = s.bars * BAR * 60 / s.bpm / TPB;
+  $('#barsInfo').textContent = `bar${s.bars === 1 ? '' : 's'} · ${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s`;
+}
+function setBars(bars) {
+  bars = clamp(Math.round(+bars) || 1, 1, MAX_BARS);
+  const s = state.snd, max = bars * BAR;
+  if (bars === s.bars) { $('#inBars').value = bars; return; }
+  const lost = s.notes.filter(n => n.start >= max), cut = s.notes.filter(n => n.start < max && n.start + n.len > max);
+  if ((lost.length || cut.length) && !confirm(`${lost.length ? lost.length + ' note(s) after bar ' + bars + ' will be removed' : ''}${lost.length && cut.length ? ' and ' : ''}${cut.length ? cut.length + ' note(s) will be shortened' : ''}. Continue?`)) { $('#inBars').value = s.bars; return; }
+  snapshot(); s.bars = bars;
+  s.notes = s.notes.filter(n => n.start < max).map(n => ({ ...n, len: Math.min(n.len, max - n.start) }));
+  $('#inBars').value = bars; updateBarsInfo();
+  layoutRoll(); changed();
+}
+$('#inBars').addEventListener('change', e => setBars(e.target.value));
+$('#btnBarsDown').addEventListener('click', () => setBars(state.snd.bars - 1));
+$('#btnBarsUp').addEventListener('click', () => setBars(state.snd.bars + 1));
+$('#btnFit').addEventListener('click', () => {
+  const end = state.snd.notes.reduce((m, n) => Math.max(m, n.start + n.len), 0);
+  setBars(Math.max(1, Math.ceil(end / BAR)));
+});
+$('#inRepeat').addEventListener('change', e => { snapshot(); state.snd.pattern.repeat = clamp(+e.target.value || 1, 1, 16); e.target.value = state.snd.pattern.repeat; changed(); });
+$('#inGap').addEventListener('change', e => { snapshot(); state.snd.pattern.gapMs = clamp(+e.target.value || 0, 0, 5000); changed(); });
+$('#btnUp').addEventListener('click', () => transpose(1));
+$('#btnDown').addEventListener('click', () => transpose(-1));
+$('#btnOctUp').addEventListener('click', () => transpose(12));
+$('#btnOctDown').addEventListener('click', () => transpose(-12));
+$('#btnUndo').addEventListener('click', undo);
+$('#toolDraw').addEventListener('click', () => setTool('draw'));
+$('#toolSelect').addEventListener('click', () => setTool('select'));
+setTool(state.tool);
+$('#btnClear').addEventListener('click', () => { if (!state.snd.notes.length) return; snapshot(); state.snd.notes = []; setSel([]); changed(); toast('Cleared — ⌘Z to undo'); });
+$('#btnNew').addEventListener('click', () => loadSound(makeSound({ name: 'Untitled', category: 'warning', bars: DEFAULT_BARS, synth: {} }), null, false));
+$('#btnSave').addEventListener('click', () => saveCurrent(false));
+$('#btnDup').addEventListener('click', () => saveCurrent(true));
+$('#btnWav').addEventListener('click', () => download(wavBlob(state.render.buf), fileBase() + '.wav'));
+$('#btnWavR').addEventListener('click', () => download(wavBlob(state.rtttlRender.buf), fileBase() + '_rtttl.wav'));
+$('#btnJson').addEventListener('click', () => {
+  const s = withSampleData(clone(state.snd)); s.notes = s.notes.map(({ midi, start, len }) => ({ midi, start, len, note: noteLabel(midi), hz: +midiToHz(midi).toFixed(1) }));
+  const F = isBuzzerProfile() ? feasibility(state.snd) : null;
+  const firmware = F && { connection: CONNECTIONS[F.conn].label, levelNeeded: F.need, level: LEVELS[F.need].name,
+    components: F.steps.flatMap(st => ['needed', 'done'].includes(st.status) ? st.comps.map(c => ({ level: COMPONENTS[c.key].lvl, component: c.name, for: c.for })) : []) };
+  const doc = { format: 'buzzer-sound-lab/1', tickUnit: '1/32 note', sound: s, rtttl: state.rtttl.text, enhancedFeatures: usedEnhanced(state.snd), firmware };
+  download(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }), fileBase() + '.json');
+});
+$('#fileJson').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    const s = normalizeSound(j.sound || j);
+    loadSound(s, null, false); toast('Imported ' + s.name);
+  } catch (err) { toast('Import failed: ' + err.message); }
+});
+$('#btnCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(state.rtttl.text); toast('RTTTL copied'); }
+  catch { $('#taRtttl').select(); toast('Select + copy manually'); }
+});
+$('#taRtttl').addEventListener('input', () => renderMsgs({ cls: '', text: '✎ Edited — press “Import text ↑” to load it into the editor.' }));
+$('#taRtttl').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#btnImport')) scheduleRender(); }, 150));
+$('#btnImport').addEventListener('click', () => {
+  let p;
+  try { p = parseRtttl($('#taRtttl').value); } catch (err) { renderMsgs({ cls: 'err', text: '✕ ' + err.message }); return; }
+  snapshot();
+  const snd = state.snd, notes = [];
+  let cur = 0, rounded = 0, clamped = 0;
+  for (const s of p.seq) {
+    let t = Math.round(s.ticks); if (t !== s.ticks) rounded++; t = Math.max(1, t);
+    if (s.midi != null) {
+      let m = s.midi; while (m < MIDI_LO) m += 12; while (m > MIDI_HI) m -= 12; if (m !== s.midi) clamped++;
+      notes.push({ id: nid(), midi: m, start: cur, len: t });
+    }
+    cur += t;
+  }
+  snd.notes = notes; snd.bpm = clamp(p.bpm, 25, 900);
+  snd.bars = clamp(Math.ceil(cur / BAR), 1, MAX_BARS);
+  if (cur > MAX_BARS * BAR) toast(`Melody longer than ${MAX_BARS} bars — truncated`);
+  snd.notes = snd.notes.filter(n => n.start < snd.bars * BAR);
+  if (notes.some(n => n.start % 2 || n.len % 2)) snd.grid = 1;
+  if (p.name && (!snd.name || snd.name === 'Untitled')) snd.name = p.name;
+  syncSoundUI(); $('#taRtttl').blur(); rerender(); renderLib();
+  const extras = [rounded && `${rounded} 1/64 note(s) rounded to 1/32`, clamped && `${clamped} note(s) moved into octaves 4–7`].filter(Boolean);
+  renderMsgs({ cls: 'ok', text: '✓ Imported ' + p.seq.length + ' tokens' + (extras.length ? ' — ' + extras.join(', ') : '') });
+});
+
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  const typing = (tag === 'INPUT' && !['range', 'checkbox'].includes(e.target.type)) || tag === 'TEXTAREA' || tag === 'SELECT';
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
+  if ((e.metaKey || e.ctrlKey) && !typing && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'a') { e.preventDefault(); setSel(state.snd.notes.map(n => n.id)); return; }
+    if (k === 'c') { if (copySelection()) { e.preventDefault(); toast(`Copied ${state.clip.notes.length} note(s)`); } return; }
+    if (k === 'v') { e.preventDefault(); paste(); return; }
+    if (k === 'd') { e.preventDefault(); if (copySelection()) paste(); return; }
+  }
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && state.sel.size) {
+    const g = state.snd.grid;
+    const moves = { ArrowLeft: [e.shiftKey ? -BAR : -g, 0], ArrowRight: [e.shiftKey ? BAR : g, 0], ArrowUp: [0, e.shiftKey ? 12 : 1], ArrowDown: [0, e.shiftKey ? -12 : -1] };
+    if (moves[e.key]) { e.preventDefault(); nudgeSelection(...moves[e.key]); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); snapshot(); deleteSelection(); return; }
+    if (e.key === 'Escape') { setSel([]); return; }
+  }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'r' || e.key === 'R') setMode(state.mode === 'enh' ? 'rtttl' : 'enh');
+  else if (e.key === 'l' || e.key === 'L') setLoop(!state.loop);
+  else if (e.key === 'v' || e.key === 'V') setTool('select');
+  else if (e.key === 'b' || e.key === 'B') setTool('draw');
+  else if (e.key === 'Escape') stop();
+});
+let resizeT;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { layoutRoll(); drawWave(); drawDetail(); refreshSynthUI(); }, 80); });
+
+/* ---------------- boot ---------------- */
+buildSynthPanel();
+loadSound(PRESETS[0], PRESETS[0].id, false);
+document.fonts?.ready.then(() => { drawKeys(); drawGrid(); drawWave(); refreshSynthUI(); });
+</script>
+</body>
+</html>
